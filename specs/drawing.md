@@ -10,7 +10,7 @@ tests:
 
 # Drawing
 
-**Status:** Stable
+**Status:** Implemented
 
 ## Purpose
 

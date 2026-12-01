@@ -25,6 +25,10 @@ Where things live. This is a coarse, module-level map — for the full file inve
 | `src/pictionagent/__init__.py` | Package glue (no concept of its own) | — |
 | `src/pictionagent/config.py` | The config file's loader: the sections and their owners, the rules across them, the `game` section, the body they describe | [configuration.md](specs/configuration.md) |
 | `src/pictionagent/app.py` | The `pictionagent --config` command | [app.md](specs/app.md) |
+| `src/pictionagent/drawer.py` | The World-free playback device: points and segments, pace then publish, graceful stop | [drawing.md](specs/drawing.md) |
+| `src/pictionagent/drawing_generator.py` | The World-free concept-to-points generator: FLUX image, largest outline, resampling | [drawing.md](specs/drawing.md) |
+| `src/pictionagent/world.py` | The game's World entries, the transient player utterance, the `game_phase` derivation | [world.md](specs/world.md) |
+| `src/pictionagent/commands.py` | Every game Command and the round-safety guards | [commands.md](specs/commands.md) |
 | _(add your modules here as you build them)_ | | |
 
 **Keep this map current:** when you add, rename, or remove a top-level `src/pictionagent/` module or a root directory, update the map in the same change — same discipline as keeping spec/plan statuses honest (below). A test (`tests/test_project_map.py`) enforces that every `src/pictionagent/*.py` module appears here and vice-versa — and that the spec frontmatter (see below) stays honest too.

@@ -7,7 +7,7 @@ tests:
 
 # World
 
-**Status:** Stable
+**Status:** Implemented
 
 ## Purpose
 
@@ -82,6 +82,8 @@ There is one channel for what the players say, whatever its source: a closed spe
 - **`done` and `stopped` stay in `drawing`.** `done` is the beat where the drawing has finished and the host must start the grace clock; `stopped` is the beat where a guess landed and the host is about to end the round. Both are moves of the drawing phase. Only `ready` (generated, not yet drawn) belongs to `choosing`.
 - **Any grace status stays in `grace`**, `cancelled` included, until the outcome is committed.
 - **The reset reopens the loop.** `round_outcome` and `grace_status` are checked first, so a finished round would derive `resolved` for ever unless they are cleared. `start_round` clears them, along with the secret and the drawing payload, and keeps the category; the kept category derives `choosing`.
+
+`current_phase(world)` derives it on the spot from the committed entries; the Commands' guards use it rather than the `game_phase` entry, whose listener runs asynchronously and may lag a write just made.
 
 A listener on each of the five inputs recomputes the phase and writes `game_phase`. The entry does not trigger the agent and is not one of its own inputs, so this neither wakes the agent nor loops.
 
