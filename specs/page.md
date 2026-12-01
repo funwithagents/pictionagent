@@ -55,7 +55,7 @@ class GameView:
 | Part | Fields | From |
 |---|---|---|
 | `RoundView` | `segments`, `category`, `phase`, `outcome`, `reveal`, `version` | The board (below) |
-| `SpeechView` | `running`, `mic_error`, `partial_text` | The ASR bridge's status |
+| `SpeechView` | `running`, `mic_error`, `partial_text`, `muted` | The ASR bridge's status; the session's mute ([session.md](session.md)) |
 
 `GameController.body_view()` is separate: it returns the body's camera frame and status line, or `None` without a body. A frame is large and is read on its own timer, so that encoding it never delays the rest.
 
@@ -83,7 +83,8 @@ class GameView:
 | `canvas_svg` | `segments` | The segment list as inline SVG in the 512×512 space, scaled to the column |
 | `round_markdown` | `category`, `phase`, `outcome` | The category and the phase in plain words |
 | `reveal_view` | `reveal` | The image and the item's name, or nothing |
-| `speech_markdown` | `SpeechView` | The recogniser's status, the mic's health, the partial text |
+| `speech_markdown` | `SpeechView` | The recogniser's status, the mic's health, the partial text; when muted, that the host hears nothing until unmuted |
+| `mute_label` | `SpeechView` | The mute button's label: "Mute microphone", or "Unmute microphone" when muted |
 | `body_markdown` | `BodyView` | The body's status line |
 
 `render(view)` turns one `GameView` into every surface's content (`Surfaces`), and `changed(new, old)` says which differ from what a browser tab last received, kept per tab in a `gr.State`: the canvas and the reveal by `RoundView.version`, the others by their text. A timer tick sends only those, skipping the rest. Text from the session (a banner line, a category, what was heard) is escaped for Markdown, quotes left as they are.
@@ -117,8 +118,14 @@ Drawn only when the capability is there ([capabilities.md](capabilities.md)):
 
 | Panel | When | Shows |
 |---|---|---|
-| Speech | `hears_speech` | The recogniser's status, the mic's health, the partial text of what is being said |
+| Speech | `hears_speech` | The recogniser's status, the mic's health, the partial text of what is being said, and the mute button |
 | Body | `body` is `reachy` | The robot's view: its camera frame and its status line. The computer shows nothing of its own in v1: no camera without hand signs |
+
+### The mute button
+
+In the Speech panel, one button mutes and unmutes the microphone. A click is a single call, `controller.set_muted(...)` with the opposite of the snapshot's `muted`, and the handler returns the new label and status so the click shows at once.
+
+The mute is the session's, so the button's label and the panel's status come from the snapshot like every other surface: a tab where the button was not clicked catches up on its next tick. A stopped microphone is reported ahead of the mute.
 
 ### The debug panels
 

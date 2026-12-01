@@ -15,6 +15,7 @@ Implementation plans for Pictionagent — each plan turns a settled part of a sp
 | [202612011124_page-and-app.md](202612011124_page-and-app.md) | The render functions and the page, the `pictionagent --config` command, the example configs | Done |
 | [202612011125_end-to-end-tier.md](202612011125_end-to-end-tier.md) | Real rounds on the text, computer and Reachy setups with a scripted player | Done |
 | [202612011427_the-computer-without-a-voice.md](202612011427_the-computer-without-a-voice.md) | The computer as the body even without `tts`: the text setup and this app's text voice removed, the robot falling back to the computer | Done |
+| [202612011440_mute-the-microphone.md](202612011440_mute-the-microphone.md) | A mute button on the page: a `MutableMic` in front of the ASR engine feeding it silence while muted, `set_muted` on the controller | Done |
 | [202612011626_continuous-integration.md](202612011626_continuous-integration.md) | The CI workflow: the static gate, the fast tier on three platforms, the end-to-end tier's three setups | In progress |
 | _(add plans here — see [_plan-template.md](_plan-template.md))_ | | |
 

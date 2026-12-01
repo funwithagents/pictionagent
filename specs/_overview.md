@@ -69,6 +69,7 @@ One flat package, `src/pictionagent/`, one module per concept:
 | `capabilities.py` | What this session can do | [capabilities.md](capabilities.md) |
 | `persona.py`, `persona/*.md` | The persona assembled from the host's character and the packaged fragments | [persona.md](persona.md), [game.md](game.md) |
 | `controller.py` | The `GameController`: builds, starts and closes one session, and is the one object the page talks to | [session.md](session.md) |
+| `mic.py` | The microphone the players can mute: silence to the recogniser while muted | [session.md](session.md) |
 | `board.py`, `conversation.py`, `page.py` | The round as the page shows it; how the game reads in the conversation, the secret redacted; the render functions and the Gradio page | [page.md](page.md) |
 | `app.py` | The `pictionagent --config` command and its lifecycle | [app.md](app.md) |
 
