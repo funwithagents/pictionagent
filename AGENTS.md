@@ -56,7 +56,7 @@ This is the **spec → code/tests** mapping — the inverse of the module → sp
 
 The mapping is **many-to-many**: a file can be governed by several specs, so the same path legitimately appears in more than one spec's frontmatter.
 
-**Keep it current** (same discipline as statuses): when you move, rename, or delete a file a spec governs — or add a new `src/pictionagent/` module — update the affected spec's `code:`/`tests:` in the same change. `tests/test_project_map.py` enforces three invariants: every listed path exists, every spec declares a non-empty `code:` list, and every concept module in `src/pictionagent/` is named by at least one spec (`__init__.py` is exempt as package glue).
+**Keep it current** (same discipline as statuses): when you move, rename, or delete a file a spec governs — or add a new `src/pictionagent/` module — update the affected spec's `code:`/`tests:` in the same change. `tests/test_project_map.py` enforces these invariants: every spec carries a `**Status:**` line, every path listed by an `Implemented` spec exists (a spec not yet implemented names the files it *will* govern), every spec declares a non-empty `code:` list, and every concept module in `src/pictionagent/` is named by at least one spec (`__init__.py` is exempt as package glue).
 
 ## Testing
 

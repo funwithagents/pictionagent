@@ -2,14 +2,26 @@
 
 Pictionagent is a draw-and-guess game hosted by an AI agent: the players pick a category, the agent secretly picks an item in it and draws it stroke by stroke, and it judges the guesses, celebrates or nudges, and runs the rounds from start to finish. It is an application of the **WICA** agentic framework, built on **WICA Interaction** for the spoken conversation and for the body the agent plays through. The design revolves around keeping the game generic over its **embodiment**: the game logic, the World it reasons over and its Commands are written once, and the same game runs on the computer it is launched on or in a robot, with what a given body adds (its voice, its expressions, how the drawing is physically produced) kept behind the embodiment boundary.
 
+> **New here?** Read [_overview.md](_overview.md) first: what the app is, how a config becomes a running game, what comes from WICA Interaction, and how the specs below fit together.
+
 ## Specs
 
 <!-- One row per concept spec. Keep the Status column in sync with each spec's `**Status:**` line. -->
 
 | Spec | Description | Status |
 |---|---|---|
-| [project.md](project.md) | Project structure and tooling: Python version, packaging with uv, layout conventions | Implemented |
+| [project.md](project.md) | Project structure and tooling: Python version, packaging with uv, layout conventions, runtime dependencies and extras, the one entry point | Updated |
 | [testing.md](testing.md) | Testing strategy: two-tier `tests/`/`tests-e2e/` split, functional-test philosophy, skip-without-credentials live tier | Implemented |
+| [game.md](game.md) | The game: one round, the fixed categories, the phases, timing and grace, resolution, the secret; owns the game-rules fragment of the persona | Draft |
+| [world.md](world.md) | The game's World entries and which the model sees, the one transient `player_utterance` input, the `game_phase` derivation and its listener | Draft |
+| [commands.md](commands.md) | The catalog of game Commands with their World effects, the round-safety guards, how they are built over the World, the Drawer and the generator | Draft |
+| [drawing.md](drawing.md) | The World-free drawing engine: points and segments, the concept-to-points generator, the `Drawer`'s pace-then-publish playback, graceful stop | Draft |
+| [configuration.md](configuration.md) | The one config: its sections and their owners, the rules across them, the `game` section, the loader, secrets by environment variable | Draft |
+| [capabilities.md](capabilities.md) | What a session can do (body, speaks aloud, hears speech, acts, perceives), computed from what actually started; read by the persona and the page only | Draft |
+| [persona.md](persona.md) | The system prompt assembled per session: the editable host character, the game rules, one packaged fragment per capability, the body's addendum | Draft |
+| [session.md](session.md) | One session per process, owned by a Gradio-free `GameController`: build, wiring, start, close, its synchronous verbs and single snapshot, the text voice used with no body, degraded sessions | Draft |
+| [page.md](page.md) | What is on screen: the page in three layers (controller snapshot, pure render functions, thin Blocks), the board, WICA's transcript with the game's display hook, the redaction of the secret, the module and debug panels | Draft |
+| [app.md](app.md) | The app as launched: the `pictionagent --config` command, its load → build → page → start → serve → close lifecycle, degraded start, the example configs | Draft |
 | _(add concept specs here — see [_spec-template.md](_spec-template.md))_ | | |
 
 Each spec also opens with a YAML **frontmatter** block declaring the `code:` and `tests:` files it governs — the spec → code/tests mapping the spec-drift checks use to scope what they compare. Keep it current when files move, and see [AGENTS.md](../AGENTS.md) ("Spec frontmatter") for the full convention.

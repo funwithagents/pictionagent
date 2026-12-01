@@ -1,0 +1,69 @@
+---
+code:
+  - src/pictionagent/app.py
+  - config.text.example.json
+  - config.computer.example.json
+  - config.reachy.example.json
+tests:
+  - tests/test_app.py
+---
+
+# App
+
+**Status:** Draft
+
+## Purpose
+
+The app as it is launched: the `pictionagent` command, the order in which it stands everything up, and the example configs it ships. Implemented in `app.py`, which ties together the config ([configuration.md](configuration.md)), the controller ([session.md](session.md)) and the page ([page.md](page.md)).
+
+There is one app and one command. What the host can do in a run comes from the config file, not from which command was typed.
+
+## Decided
+
+### The command
+
+```
+pictionagent --config FILE [--host ADDR] [--port N]
+```
+
+`--config` is required and has no default: the committed example configs are templates to copy and adapt, not files to run as they are.
+
+### The lifecycle
+
+`main()` is one short composition:
+
+1. **Load** the config file.
+2. **Build** the `GameController` from it. The body is entered here.
+3. **Build the page** over the controller.
+4. **Start** the controller.
+5. **Launch** the page and serve it until the process is asked to stop.
+6. **Close** the controller.
+
+Steps 3 to 5 run inside a `try` whose `finally` is step 6: the build has already entered the body (a robot connection, an audio device), so a failure anywhere after it must still release it.
+
+### Degraded start
+
+A config file that is missing, malformed or breaks a rule raises `ValueError` from the loader. `main()` catches it, builds `GameController.degraded(message)` and serves the page anyway, with the message on the banner. The user reads what is wrong on the page instead of in a traceback.
+
+Everything narrower (a key unset, an extra not installed, a robot that cannot be reached) is not a failure of the launch: the controller comes up with what it could build and the banner lists the rest ([session.md](session.md), "Degraded sessions").
+
+### The example configs
+
+Three templates at the repository root, one per setup, safe to commit because they name keys by environment variable:
+
+| File | Sections | The game it gives |
+|---|---|---|
+| `config.text.example.json` | `wica`, `game` | Typed guesses, the host's lines on the page |
+| `config.computer.example.json` | plus `asr`, `tts`, `audio_processing` | Spoken guesses, a spoken host, through the computer |
+| `config.reachy.example.json` | plus `asr`, `reachy` | The host in a Reachy Mini |
+
+A user copies one to a git-ignored `*.local.json` and adapts it. Each names `prompts/host.md`, the default character ([persona.md](persona.md)), relative to its own location.
+
+### Logging
+
+The package configures no logging on import. `main()` sets the process's level, as an entry point should.
+
+## Open questions
+
+- **Which provider the examples name.** Each example must name one agent provider, one recogniser and one voice. To decide when the plan is written, from what is cheapest to try.
+- **A Setup tab, a config folder, start and stop from the page.** All deferred together ([page.md](page.md), [session.md](session.md)). They would change this spec's command and lifecycle, and nothing below it.

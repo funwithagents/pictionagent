@@ -1,0 +1,105 @@
+---
+code:
+  - src/pictionagent/config.py
+tests:
+  - tests/test_config.py
+---
+
+# Configuration
+
+**Status:** Draft
+
+## Purpose
+
+The one JSON file a session is built from: which sections it may hold, who owns each, the rules across them, the game's own section, and the loader that turns the file into typed objects. Implemented in `config.py`.
+
+The config is also what decides the session's capabilities: a section present turns its module on, absent leaves it off ([capabilities.md](capabilities.md)). Switching provider, voice, recogniser or body is a file edit, not a code change. Out of scope: how the file is passed to the app ([app.md](app.md)).
+
+## Decided
+
+### The sections
+
+The file is a JSON object with one key per section. Each section holds exactly the document its owner's loader expects; this app validates only its own.
+
+| Section | Required | Owner | Holds |
+|---|---|---|---|
+| `wica` | yes | WICA | The agent: provider, model, key variable, and `agent.system_prompt_file`, the host's character ([persona.md](persona.md)) |
+| `game` | yes | Pictionagent | The game's settings (below) |
+| `asr` | no | `asr-engine` | Speech recognition, as an `engine` block: the module, the mic, segmentation |
+| `tts` | no | `tts-engine` | The computer's voice, as an `engine` block |
+| `audio_processing` | no | WICA Interaction | Echo cancellation and noise suppression on the computer's mic |
+| `reachy` | no | `reachy-mini-bridge` | The robot: backend, its voice, its face detection |
+
+An absent section and one set to `null` are the same: off. Any other top-level key is refused, so a misspelt section never loads as "that module off".
+
+The smallest valid file, which plays the game by typing:
+
+```json
+{
+  "wica": {
+    "agent": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "api_key_env": "WICA_ANTHROPIC_API_KEY",
+      "system_prompt_file": "prompts/host.md"
+    }
+  },
+  "game": {}
+}
+```
+
+### Rules across sections
+
+| Rule | Why |
+|---|---|
+| `reachy` excludes `tts` | The robot speaks with its own voice, configured in its section. Two voices would mean two bodies. |
+| `reachy` excludes `audio_processing` | The robot cancels its own echo in hardware. |
+| `audio_processing` needs `tts` and `asr` | The processing sits between the computer's voice and the mic the recogniser reads. |
+
+A file breaking one is refused by the loader, with a message naming the rule.
+
+### The `game` section
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `categories` | list of non-empty strings, at least one, no duplicates ignoring case | `["Animals", "Monuments", "Vehicles"]` | The fixed list the host chooses from ([game.md](game.md)) |
+| `grace_seconds` | integer, 1 to 120 | `10` | The countdown after the drawing ([game.md](game.md)) |
+| `segment_delay_ms` | number, 0 or more | `40` | The pace of each drawn segment ([drawing.md](drawing.md)) |
+| `n_points` | integer, 3 to 500 | `60` | How many points a drawing is resampled to |
+| `hf_token_env` | string | `"PICTIONAGENT_HF_TOKEN"` | The environment variable holding the Hugging Face token used to generate drawings |
+
+Every field has a default, so `{}` is a valid section. An unknown field is refused.
+
+### The loader
+
+```python
+def load_config(path: str) -> PictionagentConfig
+```
+
+```python
+@dataclass(frozen=True)
+class PictionagentConfig:
+    wica: WicaConfig
+    game: GameConfig
+    asr: ASREngineConfig | None = None
+    body: ComputerConfig | ReachyConfig | None = None
+```
+
+- The order is: read and parse the file, unknown section, missing required section, the rules across sections, then each section through its owner's `from_dict`.
+- **One error type.** Everything that can be wrong with a file raises `ValueError`, with the owner's message unchanged for a field-level problem, so the entry point has one thing to catch ([app.md](app.md), "Degraded start").
+- **Relative paths resolve against the config file's directory**: the character file, a voice file.
+- **`body`** is the one field derived across sections: `reachy` present gives a `ReachyConfig`, else `tts` present gives a `ComputerConfig` (with `audio_processing` when present), else `None`. These are WICA Interaction's own config classes, which its two embodiments take. The loader fills them itself and does not call WICA Interaction's own loaders, which require speech recognition and accept a different set of sections. It does reuse their small helpers for reading the file and for the sections WICA Interaction owns.
+- **Nothing is resolved here.** No environment variable and no prompt file is read, so a file loads with keys unset. Resolution happens when the session is built.
+
+### Secrets
+
+No key is ever stored in the file. Each section names the environment variable holding its key, as its owner prescribes, and the `game` section does the same for the drawing token. A missing variable surfaces when the session is built, as a line on the page's banner saying what to set ([session.md](session.md)).
+
+The drawing token is the one exception to "the session opens anyway" worth knowing: without it the session runs, but `generate_drawing` fails and no round can be played. The banner says so at start.
+
+## Open questions
+
+- **A computer voice without speech recognition.** WICA Interaction's computer config object expects a speech-recognition config. Building it for a file with `tts` and no `asr` needs checking in the plan; if it cannot be done cleanly, `tts` needs `asr` for now.
+- **Noise suppression without a voice.** `audio_processing` needs `tts` only because the computer's embodiment, which owns the processing, cannot be built without a voice. To revisit with WICA Interaction.
+- **Hand signs.** A `vision` section is refused in v1. Adding it means one more optional section and one more capability.
+- **Editing the config on the page.** A Setup tab that checks the file, asks for missing keys and installs missing extras is deferred; the `game` section would then need a description of its fields for that tab.
