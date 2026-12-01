@@ -37,6 +37,7 @@ Structure and tooling for the Pictionagent project itself: Python version, depen
   - `voice` (the computer's voice), `audio-processing`, `reachy`, `reachy-sim`;
   - one per agent provider, one per speech-recognition provider, one per voice provider, each mirroring the extra of the library that owns it.
 - **Sibling sources.** WICA Interaction and the libraries behind it (WICA, `asr-engine`, `tts-engine`, `reachy-mini-bridge`, `vision-modules`) are first-party packages installed from the `main` branch of their GitHub repositories, each declared under `[tool.uv.sources]`: uv does not inherit a dependency's own sources. The `pytorch-cpu` index and the PyGObject metadata are mirrored from WICA Interaction's `pyproject.toml` for the same reasons.
+- **The Hub client.** WICA's Hugging Face provider, and the drawing generator, need `huggingface-hub` 2.5 or later: the first client the Hub router still accepts for a named provider such as Cerebras. `reachy-mini` caps the client below 2, so `[tool.uv] override-dependencies` lifts the cap, as WICA Interaction does. A dependency's overrides are not inherited, so it is declared here too; drop it once `reachy-mini` accepts the 2.x client.
 
 ## Open questions
 

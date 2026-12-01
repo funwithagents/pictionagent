@@ -16,7 +16,7 @@ dependencies = [
     "gradio>=6",
     # The drawing generator (specs/drawing.md): FLUX through Hugging Face Inference, OpenCV's
     # contour extraction (headless: no GUI dependencies), the resampling, the source image.
-    "huggingface_hub>=1.27",
+    "huggingface_hub>=2.5",
     "opencv-python-headless>=4.10",
     "numpy>=2",
     "pillow",
@@ -96,6 +96,10 @@ dependency-metadata = [
     { name = "pygobject", version = "3.46.0", requires-dist = ["pycairo>=1.16.0"] },
     { name = "pycairo", version = "1.29.1" },
 ]
+# Mirrors WICA Interaction's: reachy-mini caps the Hub client below 2, and WICA's Hub provider (and
+# the drawing generator) need 2.5 or later, the first client the Hub router still accepts for a
+# named provider. A dependency's overrides are not inherited. Drop it once reachy-mini accepts 2.x.
+override-dependencies = ["huggingface-hub>=2.5"]
 
 [tool.ruff]
 target-version = "py312"  # keep in sync with requires-python
@@ -105,8 +109,6 @@ target-version = "py312"  # keep in sync with requires-python
 testpaths = ["tests"]
 filterwarnings = [
     "ignore:Setting the shape on a NumPy array has been deprecated:DeprecationWarning:sounddevice",
-    # WICA Interaction imports a WICA name WICA has since renamed; not this project's import.
-    "ignore:wica.config.MissingEnvError is deprecated:DeprecationWarning",
 ]
 
 [tool.pyright]
