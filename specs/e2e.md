@@ -17,7 +17,7 @@ tests:
 
 # End-to-end tier
 
-**Status:** Stable
+**Status:** Implemented
 
 ## Purpose
 
@@ -42,7 +42,7 @@ The rounds are written once and played on each setup a config can produce:
 | **Computer** | plus `asr`, `tts`, `audio_processing` | Speech, through a virtual audio cable into the mic | The LLM and speech-recognition keys, the cable |
 | **Reachy** | plus `asr`, `reachy` | Speech, through the cable into the simulated robot's mic | The same, plus the MuJoCo simulator |
 
-The text setup has no device and one key, so it runs anywhere. The other two follow WICA Interaction's own end-to-end tier, on the same machine setup.
+The text setup has no device and one key, so it runs anywhere. The other two follow WICA Interaction's own end-to-end tier, on the same machine setup. On macOS the robot's simulator runs with its viewer (`REACHY_MINI_E2E_SIM_VIEWER=1`, an unlocked GUI session): a headless sim renders no camera there, so the robot could not see the player. Its rounds are marked `requires("camera", "props:face")` and skip, saying which, without them.
 
 ### The providers
 
@@ -115,7 +115,7 @@ Three scenarios, each on a freshly built controller, written once in `scenarios.
 
 **In the spoken setups**, a scenario first asserts that the player's line reached `player_utterance` and then that the host acted on it, as two separate expectations. A recognition failure then shows up as one, and an LLM failure cannot hide it.
 
-**On the robot**, the scenarios also assert that the robot's Commands are registered. Whether the host plays an emotion is its own choice and is recorded, not asserted.
+**On the robot**, the player first steps in front of it: the harness's first portrait (`face_1`), about 0.65 m from the camera. The round starts only once the robot's `user_event` reports the arrival. Whether the host greets the player, follows them with its head or plays an emotion is its own choice, and is not asserted.
 
 ### Assertions and time limits
 

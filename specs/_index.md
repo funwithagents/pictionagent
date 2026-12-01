@@ -11,7 +11,7 @@ Pictionagent is a draw-and-guess game hosted by an AI agent: the players pick a 
 | Spec | Description | Status |
 |---|---|---|
 | [project.md](project.md) | Project structure and tooling: Python version, packaging with uv, layout conventions, runtime dependencies and extras, the one entry point | Implemented |
-| [testing.md](testing.md) | Testing strategy: two-tier `tests/`/`tests-e2e/` split, functional-test philosophy, shared fakes and whole rounds over a fake model in the fast tier, skip-without-credentials live tier | Updated |
+| [testing.md](testing.md) | Testing strategy: two-tier `tests/`/`tests-e2e/` split, functional-test philosophy, shared fakes and whole rounds over a fake model in the fast tier, skip-without-credentials live tier | Implemented |
 | [game.md](game.md) | The game: one round, the fixed categories, the phases, timing and grace, resolution, the secret; owns the game-rules fragment of the persona | Implemented |
 | [world.md](world.md) | The game's World entries and which the model sees, the one transient `player_utterance` input, the `game_phase` derivation and its listener | Implemented |
 | [commands.md](commands.md) | The catalog of game Commands with their World effects, the round-safety guards, how they are built over the World, the Drawer and the generator | Implemented |
@@ -22,7 +22,7 @@ Pictionagent is a draw-and-guess game hosted by an AI agent: the players pick a 
 | [session.md](session.md) | One session per process, owned by a Gradio-free `GameController`: build, wiring, start, close, its synchronous verbs and single snapshot, the text voice used with no body, degraded sessions | Implemented |
 | [page.md](page.md) | What is on screen: the page in three layers (controller snapshot, pure render functions, thin Blocks), the board, WICA's transcript with the game's display hook, the redaction of the secret, the module and debug panels | Implemented |
 | [app.md](app.md) | The app as launched: the `pictionagent --config` command, its load → build → page → start → serve → close lifecycle, degraded start, the example configs | Implemented |
-| [e2e.md](e2e.md) | The end-to-end tier: real rounds (guessed, revealed, cancelled) on the three setups (text, computer through a virtual audio cable, Reachy in the simulator), a scripted player who knows the secret, a fixed drawing in rounds and the real generator once | Stable |
+| [e2e.md](e2e.md) | The end-to-end tier: real rounds (guessed, revealed, cancelled) on the three setups (text, computer through a virtual audio cable, Reachy in the simulator), a scripted player who knows the secret, a fixed drawing in rounds and the real generator once | Implemented |
 | _(add concept specs here — see [_spec-template.md](_spec-template.md))_ | | |
 
 Each spec also opens with a YAML **frontmatter** block declaring the `code:` and `tests:` files it governs — the spec → code/tests mapping the spec-drift checks use to scope what they compare. Keep it current when files move, and see [AGENTS.md](../AGENTS.md) ("Spec frontmatter") for the full convention.

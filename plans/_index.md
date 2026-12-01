@@ -13,7 +13,7 @@ Implementation plans for Pictionagent — each plan turns a settled part of a sp
 | [202612011122_capabilities-persona-and-text-voice.md](202612011122_capabilities-persona-and-text-voice.md) | The capabilities record, the persona fragments and their assembly, the text voice | Done |
 | [202612011123_controller.md](202612011123_controller.md) | The `GameController`, the board and the conversation's display hook; whole rounds over fakes | Done |
 | [202612011124_page-and-app.md](202612011124_page-and-app.md) | The render functions and the page, the `pictionagent --config` command, the example configs | Done |
-| [202612011125_end-to-end-tier.md](202612011125_end-to-end-tier.md) | Real rounds on the text, computer and Reachy setups with a scripted player | In progress |
+| [202612011125_end-to-end-tier.md](202612011125_end-to-end-tier.md) | Real rounds on the text, computer and Reachy setups with a scripted player | Done |
 | _(add plans here — see [_plan-template.md](_plan-template.md))_ | | |
 
 ## Status legend

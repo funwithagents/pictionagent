@@ -88,11 +88,11 @@ The tier plays real rounds on three setups (specs/e2e.md):
 ```
 uv run pytest tests-e2e/test_text.py                                   # WICA_ANTHROPIC_API_KEY
 WICA_E2E_MIC_DEVICE="BlackHole 2ch" uv run pytest tests-e2e/test_computer.py   # + DEEPGRAM_API_KEY, a virtual audio cable
-PICTIONAGENT_E2E_REACHY=1 WICA_E2E_MIC_DEVICE="BlackHole 2ch" uv run pytest tests-e2e/test_reachy.py   # + the MuJoCo simulator
+PICTIONAGENT_E2E_REACHY=1 REACHY_MINI_E2E_SIM_VIEWER=1 WICA_E2E_MIC_DEVICE="BlackHole 2ch" uv run pytest tests-e2e/test_reachy.py   # + the MuJoCo simulator
 uv run pytest tests-e2e/test_drawing_live.py                           # PICTIONAGENT_HF_TOKEN
 ```
 
-The computer and robot setups play the host's voice on the default output unless `WICA_E2E_SPEAKER_DEVICE` names another device. `WICA_E2E_FAIL_ON_MISSING=1` turns every skip into a failure.
+The computer and robot setups play the host's voice on the default output unless `WICA_E2E_SPEAKER_DEVICE` names another device. The player's voice goes to `WICA_E2E_PERSON_VOICE_DEVICE` (default: the mic device, so unheard); to hear it, name a macOS Multi-Output Device holding the cable and your speakers. On macOS the robot's rounds need the simulator's viewer (`REACHY_MINI_E2E_SIM_VIEWER=1`, an unlocked GUI session): a headless sim renders no camera there, and the rounds skip saying so. `WICA_E2E_FAIL_ON_MISSING=1` turns every skip into a failure.
 
 ## Implementation plans
 
