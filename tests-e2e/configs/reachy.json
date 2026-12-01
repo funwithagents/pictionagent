@@ -1,0 +1,33 @@
+{
+  "wica": {
+    "agent": {
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
+      "api_key_env": "WICA_ANTHROPIC_API_KEY",
+      "system_prompt_file": "../../prompts/host.md"
+    }
+  },
+  "game": {
+    "categories": ["Animals"],
+    "grace_seconds": 3,
+    "segment_delay_ms": 1250
+  },
+  "asr": {
+    "engine": {
+      "module": {
+        "type": "deepgram-v2",
+        "api_key_env": "DEEPGRAM_API_KEY",
+        "model": "flux-general-en"
+      },
+      "audio_source": { "type": "custom" }
+    }
+  },
+  "reachy": {
+    "backend": "sim",
+    "robot": {},
+    "tts": { "module": { "type": "phonon", "voice": "Micah" } },
+    "audio": { "xvf3800": null },
+    "face_detection": { "detector": "yunet", "enabled": true, "width": 640, "score_threshold": 0.6, "target_fps": null },
+    "motion": { "presence": true, "idle": "breathing", "wobbling": true, "tracking": { "enabled": false } }
+  }
+}

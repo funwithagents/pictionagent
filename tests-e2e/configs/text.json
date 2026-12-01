@@ -1,0 +1,15 @@
+{
+  "wica": {
+    "agent": {
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
+      "api_key_env": "WICA_ANTHROPIC_API_KEY",
+      "system_prompt_file": "../../prompts/host.md"
+    }
+  },
+  "game": {
+    "categories": ["Animals"],
+    "grace_seconds": 3,
+    "segment_delay_ms": 500
+  }
+}

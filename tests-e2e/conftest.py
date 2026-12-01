@@ -1,6 +1,238 @@
-# Live tier shared fixtures.
+# Live tier shared fixtures (specs/e2e.md, "Layout").
 #
-# This tier is NOT collected by the default `uv run pytest` (testpaths = ["tests"]);
-# run it explicitly with `uv run pytest tests-e2e`. Mirror any isolation fixture the
-# fast tier uses here — tests-e2e/ isn't a package that can import from tests/, so the
-# few lines are duplicated rather than shared.
+# This tier is NOT collected by the default `uv run pytest` (testpaths = ["tests"]); run it
+# explicitly with `uv run pytest tests-e2e`. One fixture per setup builds a real GameController
+# from its committed config — only the drawing generator replaced — with the run's devices filled
+# in, starts it, yields it with its player, and closes it whatever happens. A failed round writes
+# its evidence next to the test's tmp_path.
+#
+# The robot's setup runs on the MuJoCo simulator through reachy-mini-bridge's pytest plugin. The
+# plugin is loaded, and the sim spawned or borrowed, only when the run opts in with
+# PICTIONAGENT_E2E_REACHY=1: a simulator is a shared resource on a developer's machine.
+
+from __future__ import annotations
+
+import json
+import os
+import urllib.request
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from player import Player, SpokenPlayer, TypedPlayer
+from scenarios import E2E
+from support import (
+    InputLog,
+    echo_device,
+    fixed_generate,
+    issued,
+    require_device,
+    require_env,
+)
+from wica.testing import TestRun
+
+from pictionagent import world as w
+from pictionagent.config import load_config
+from pictionagent.controller import GameController
+
+CONFIGS = Path(__file__).resolve().parent / "configs"
+REACHY_OPT_IN = "PICTIONAGENT_E2E_REACHY"
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """With the robot opted in: give the sim the cable before the harness spawns it, then load the
+    harness's plugin (a conftest below the rootdir cannot declare `pytest_plugins`)."""
+    if os.environ.get(REACHY_OPT_IN) != "1":
+        return
+    mic = os.environ.get("WICA_E2E_MIC_DEVICE")
+    speaker = os.environ.get("WICA_E2E_SPEAKER_DEVICE")
+    if mic:
+        os.environ.setdefault("REACHY_MINI_E2E_AUDIO_INPUT", mic)
+    if speaker:
+        os.environ.setdefault("REACHY_MINI_E2E_AUDIO_OUTPUT", speaker)
+    config.pluginmanager.import_plugin("reachy_mini_bridge.testing.fixtures")
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) -> Any:
+    report = yield
+    if report.when == "call":
+        item.stash[_FAILED] = report.failed
+    return report
+
+
+_FAILED = pytest.StashKey[bool]()
+
+
+# --- Devices and keys -----------------------------------------------------------------------------
+
+
+def _devices() -> tuple[str, str, str | None, str | None]:
+    """The cable's recording end (the host's mic), its playing end (the player's voice), the host's
+    speaker (None: the default output) and the echo device (None: no echo)."""
+    mic = require_device(require_env("WICA_E2E_MIC_DEVICE"), "input")
+    voice = require_device(
+        os.environ.get("WICA_E2E_PERSON_VOICE_DEVICE") or mic, "output"
+    )
+    speaker = os.environ.get("WICA_E2E_SPEAKER_DEVICE") or None
+    if speaker is not None:
+        require_device(speaker, "output")
+    echo = echo_device(speaker)
+    if echo is not None:
+        require_device(echo, "input")
+    return mic, voice, speaker, echo
+
+
+def _fill(name: str, values: dict[str, Any], out: Path) -> str:
+    """The committed config *name* with *values* set (dotted paths), its character path made
+    absolute, written to *out*."""
+    path = CONFIGS / name
+    data = json.loads(path.read_text())
+    agent = data["wica"]["agent"]
+    agent["system_prompt_file"] = str(
+        (path.parent / agent["system_prompt_file"]).resolve()
+    )
+    for dotted, value in values.items():
+        *parents, leaf = dotted.split(".")
+        node = data
+        for part in parents:
+            node = node.setdefault(part, {})
+        node[leaf] = value
+    out.write_text(json.dumps(data, indent=2))
+    return str(out)
+
+
+# --- One running round ----------------------------------------------------------------------------
+
+
+def _evidence(e2e: E2E, out: Path) -> None:
+    """What a failed round is read from (specs/e2e.md, "Evidence on failure")."""
+    transcript = e2e.controller.transcript
+    conversation = transcript.snapshot().conversation if transcript is not None else []
+    view = e2e.controller.snapshot()
+    (out / "evidence.json").write_text(
+        json.dumps(
+            {
+                "said": getattr(e2e.player, "said", []),
+                "utterances": [repr(u) for u in e2e.utterances.delivered()],
+                "commands": [[name, repr(args)] for name, args in issued(e2e.run)],
+                "conversation": conversation,
+                "snapshot": repr(view),
+                "missing": list(view.missing),
+            },
+            indent=2,
+            default=repr,
+        )
+    )
+    e2e.run.report().write(out / "report.md")
+
+
+def _running(
+    request: pytest.FixtureRequest,
+    config_path: str,
+    make_player: Callable[[GameController], Player],
+    out: Path,
+    *,
+    body_factory: Any = None,
+) -> Iterator[E2E]:
+    config = load_config(config_path)
+    kwargs: dict[str, Any] = {"generate": fixed_generate}
+    if body_factory is not None:
+        kwargs["body_factory"] = body_factory
+    controller = GameController(config, **kwargs)
+    player: Player | None = None
+    run: TestRun | None = None
+    try:
+        assert controller.wica is not None and controller.world is not None, (
+            controller.missing
+        )
+        run = TestRun(controller.wica, scenario=request.node.name)
+        utterances = InputLog(controller.world, w.PLAYER_UTTERANCE)
+        player = make_player(controller)
+        controller.start()
+        e2e = E2E(
+            controller=controller,
+            run=run,
+            player=player,
+            utterances=utterances,
+            drawing_s=len(fixed_generate("").points)
+            * config.game.segment_delay_ms
+            / 1000,
+        )
+        try:
+            yield e2e
+        finally:
+            if request.node.stash.get(_FAILED, False):
+                _evidence(e2e, out)
+                print(f"\nevidence: {out}")
+    finally:
+        if run is not None:
+            run.close()
+        if player is not None:
+            player.close()
+        controller.close()
+
+
+@pytest.fixture
+def text(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[E2E]:
+    """The text setup: no body, typed lines."""
+    require_env("WICA_ANTHROPIC_API_KEY")
+    yield from _running(request, str(CONFIGS / "text.json"), TypedPlayer, tmp_path)
+
+
+@pytest.fixture
+def computer(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[E2E]:
+    """The computer setup: the cable as the host's mic, its voice on the speaker device, echo
+    cancellation on when the room plays the host's voice back."""
+    require_env("WICA_ANTHROPIC_API_KEY")
+    require_env("DEEPGRAM_API_KEY")
+    mic, voice, speaker, echo = _devices()
+    values: dict[str, Any] = {
+        "asr.engine.audio_source.device": mic,
+        "tts.engine.player.device": speaker,
+    }
+    if echo is not None:
+        values["audio_processing.echo_cancellation"] = {
+            "enabled": True,
+            "stream_delay_ms": 50,
+        }
+    path = _fill("computer.json", values, tmp_path / "config.json")
+    yield from _running(
+        request, path, lambda _controller: SpokenPlayer(voice, echo), tmp_path
+    )
+
+
+@pytest.fixture
+def reachy(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[E2E]:
+    """The robot setup, on the simulator, opted in with PICTIONAGENT_E2E_REACHY=1. No echo: the
+    real robot cancels it in hardware, which the sim does not have."""
+    if os.environ.get(REACHY_OPT_IN) != "1":
+        pytest.skip(
+            f"the robot setup runs on the simulator: set {REACHY_OPT_IN}=1 to run it"
+        )
+    require_env("WICA_ANTHROPIC_API_KEY")
+    require_env("DEEPGRAM_API_KEY")
+    mic, voice, _speaker, _echo = _devices()
+    from reachy_mini_bridge.testing import robot_options
+
+    host, port = request.getfixturevalue("live_daemon")
+    with urllib.request.urlopen(
+        f"http://{host}:{port}/api/bridge/daemon", timeout=10
+    ) as answer:
+        report = json.load(answer)
+    heard = (report.get("audio") or {}).get("input_device")
+    if heard != mic:
+        pytest.fail(
+            f"the sim's daemon listens on {heard!r}, not the cable {mic!r}: stop it and let "
+            "the run spawn its own",
+            pytrace=False,
+        )
+    path = _fill(
+        "reachy.json",
+        {"reachy.robot": robot_options(host, port)},
+        tmp_path / "config.json",
+    )
+    yield from _running(
+        request, path, lambda _controller: SpokenPlayer(voice), tmp_path
+    )
