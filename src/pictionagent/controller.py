@@ -262,7 +262,15 @@ class GameController:
             self.wica.set_output_command(
                 voice if voice is not None else TextVoice().say
             )
-            for command in build_commands(self.world, self.drawer, generate=generate):  # type: ignore[arg-type]
+            world = (
+                self.wica.world
+            )  # the same World as self.world, never None with an agent
+            for command in build_commands(
+                world,
+                self.drawer,
+                generate=generate,
+                grace_seconds=self._game.grace_seconds,
+            ):
                 self.wica.register_command(command)
             if self.body is not None:
                 for command in self.body.commands():

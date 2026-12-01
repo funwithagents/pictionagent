@@ -75,13 +75,13 @@ GAME_FIELDS: tuple[_Field, ...] = (
     ),
     _Field(
         "grace_seconds",
-        10,
+        20,
         lambda v: _is_int(v) and 1 <= v <= 120,
         "an integer from 1 to 120",
     ),
     _Field(
         "segment_delay_ms",
-        40,
+        250,
         lambda v: _is_number(v) and v >= 0,
         "a number, 0 or more",
     ),
@@ -105,8 +105,8 @@ class GameConfig:
     """The `game` section: the game's own settings, every one with a default (specs/configuration.md)."""
 
     categories: tuple[str, ...] = DEFAULT_CATEGORIES
-    grace_seconds: int = 10
-    segment_delay_ms: float = 40.0
+    grace_seconds: int = 20
+    segment_delay_ms: float = 250.0
     n_points: int = 60
     hf_token_env: str = "PICTIONAGENT_HF_TOKEN"
 

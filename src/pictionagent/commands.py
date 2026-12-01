@@ -34,9 +34,14 @@ _LIVE_PHASES = frozenset({w.GamePhase.CHOOSING, w.GamePhase.DRAWING, w.GamePhase
 
 
 def build_commands(
-    world: World, drawer: Drawer, *, generate: Generate
+    world: World, drawer: Drawer, *, generate: Generate, grace_seconds: int = 20
 ) -> list[Callable[..., Any]]:
-    """The game's Commands bound to *world*, *drawer* and *generate*, in registration order."""
+    """The game's Commands bound to *world*, *drawer* and *generate*, in registration order.
+
+    Each reply ends with the next move and what to tell the players about it: the model reads a
+    Command's result right before its next step, which steers it more surely than a rule in its
+    system prompt (specs/commands.md, "Replies say what comes next"). *grace_seconds* is the
+    countdown the reply after the drawing names."""
 
     # Wakes a waiting `start_grace_period` early, so an overtaken countdown never writes `expired`
     # into a resolved round, or into the next one. Cleared by each countdown before it arms.
@@ -66,7 +71,10 @@ def build_commands(
         world.update(w.GRACE_STATUS, None)
         world.update(w.SECRET_ITEM, None)
         _reset_drawing()
-        return "New round opened (category kept, previous drawing cleared)."
+        return (
+            "New round opened (category kept, previous drawing cleared). Tell the players a new "
+            "round is starting."
+        )
 
     def set_category(category: str) -> str:
         """Record the category of this round. It must be one of the available categories (any
@@ -75,7 +83,10 @@ def build_commands(
         for canonical in categories:
             if canonical.casefold() == category.strip().casefold():
                 world.update(w.SELECTED_CATEGORY, canonical)
-                return f"Category set to {canonical}."
+                return (
+                    f"Category set to {canonical}. Say it to the players, and secretly pick an "
+                    "item with set_item."
+                )
         available = ", ".join(categories) if categories else "(none)"
         return f"{category!r} is not an available category. Choose one of: {available}."
 
@@ -84,7 +95,10 @@ def build_commands(
         place the item goes: never say it or write it anywhere else until the round is over."""
         world.update(w.SECRET_ITEM, item)
         # The reply does not repeat the item: the conversation shows every Command's result.
-        return "Secret item recorded. Now generate its drawing."
+        return (
+            "Secret item recorded. Now, in the same response: tell the players you have one in "
+            "mind (no hint of what it is), and call generate_drawing."
+        )
 
     async def start_grace_period(seconds: int) -> str:
         """Start the countdown once the drawing has finished on its own, with the number of
@@ -96,7 +110,10 @@ def build_commands(
             await asyncio.wait_for(grace_stop.wait(), timeout=seconds)
         except TimeoutError:
             world.update(w.GRACE_STATUS, w.GraceStatus.EXPIRED)
-            return f"The {seconds}-second grace period is up — reveal the item and end the round."
+            return (
+                f"The {seconds}-second grace period is up. In the same response: tell the players "
+                'time is up, do your reveal build-up, and call end_round("revealed").'
+            )
         # Stopped early, by stop_grace_period or by end_round: `cancelled`, never `expired`.
         world.update(w.GRACE_STATUS, w.GraceStatus.CANCELLED)
         return "Grace period stopped — end the round."
@@ -121,7 +138,10 @@ def build_commands(
         drawer.stop_drawing()
         grace_stop.set()
         world.update(w.ROUND_OUTCOME, resolved)
-        return f"Round ended ({resolved})."
+        return (
+            f"Round ended ({resolved}). The picture and the item are on screen now: wrap up and "
+            "offer another round."
+        )
 
     # --- The drawing --------------------------------------------------------------------------
 
@@ -142,7 +162,11 @@ def build_commands(
         world.update(w.DRAWING_POINTS, drawing.points)
         world.update(w.DRAWING_IMAGE, drawing.image)
         world.update(w.DRAWING_STATUS, w.DrawingStatus.READY)
-        return f"Generated a drawing of {len(drawing.points)} points; ready to draw."
+        return (
+            f"Generated a drawing of {len(drawing.points)} points; ready to draw. Now, in the same "
+            "response: tell the players the drawing is starting and they can guess at any time, "
+            "and call start_drawing."
+        )
 
     async def start_drawing() -> str:
         """Draw the generated picture live, line by line. Runs until the drawing finishes or
@@ -152,13 +176,18 @@ def build_commands(
             return "Nothing to draw yet — call generate_drawing first."
         world.update(w.DRAWING_STATUS, w.DrawingStatus.RUNNING)
         summary = await drawer.start_drawing(points)
+        finished = summary.startswith("Drew all")
         world.update(
             w.DRAWING_STATUS,
-            w.DrawingStatus.DONE
-            if summary.startswith("Drew all")
-            else w.DrawingStatus.STOPPED,
+            w.DrawingStatus.DONE if finished else w.DrawingStatus.STOPPED,
         )
-        return summary
+        if not finished:
+            return summary
+        return (
+            f"{summary} The drawing is finished and nobody has guessed yet. Now, in the same "
+            f"response: tell the players the drawing is done and they have {grace_seconds} "
+            f"seconds left to guess, and call start_grace_period({grace_seconds})."
+        )
 
     def stop_drawing() -> str:
         """Stop the live drawing at the next line, when a player guesses right while you draw.

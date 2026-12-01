@@ -16,7 +16,7 @@
       "Monuments",
       "Vehicles"
     ],
-    "grace_seconds": 10,
+    "grace_seconds": 20,
     "hf_token_env": "WICA_HF_TOKEN"
   }
 }

@@ -57,7 +57,7 @@ A small playback device, built with its pace (`Drawer(delay_ms=...)`) and reused
 
 **Playback.** `await drawer.start_drawing(points)` walks the segments in order. For each one it checks the stop signal, **paces** the segment, then **publishes** it. It returns how it ended: `"Drew all N segments."` or `"Stopped after i/N segments."`. One drawing at a time: a second call while one runs raises.
 
-**Pace, then publish.** Pacing is a sleep of `delay_ms` (default `SEGMENT_DELAY_MS = 40`), which gives the drawing its "being drawn" feel. It stands in for a physical tool's motion: an arm would draw the segment at this step, its motion being the pace, and the event would still be published after it. An arm therefore belongs in the pace step and must not be a subscriber of `segment_drawn`, or it would draw each segment only after it had been paced.
+**Pace, then publish.** Pacing is a sleep of `delay_ms` (default `SEGMENT_DELAY_MS = 250`), which gives the drawing its "being drawn" feel. It stands in for a physical tool's motion: an arm would draw the segment at this step, its motion being the pace, and the event would still be published after it. An arm therefore belongs in the pace step and must not be a subscriber of `segment_drawn`, or it would draw each segment only after it had been paced.
 
 **Graceful stop.** `stop_drawing()` sets a private `asyncio.Event`; the playback loop sees it at the next segment boundary and returns a "stopped" summary. The signal is cleared at the start of each drawing, so a stop arriving with nothing drawing is harmless. This is deliberately not a cancellation: the Command completes normally and says why it stopped, and a physical tool would be left at a clean boundary.
 
@@ -70,7 +70,7 @@ A small playback device, built with its pace (`Drawer(delay_ms=...)`) and reused
 
 ## Open questions
 
-- **Pace and fidelity.** `SEGMENT_DELAY_MS = 40` and `DEFAULT_N_POINTS = 60` make a drawing of about two and a half seconds. Both are settings of the `game` section, to retune once rounds are played.
+- **Pace and fidelity.** `SEGMENT_DELAY_MS = 250` and `DEFAULT_N_POINTS = 60` make a drawing of about fifteen seconds: long enough to watch it take shape and guess while it does (40 ms, the first value, finished in under three). Both are settings of the `game` section.
 - **Multi-stroke drawings.** A single closed outline is crude. A later generator could emit several strokes with pen-up gaps; a stroke is a run of segments, so the model extends naturally. Deferred.
 - **A physical drawing surface.** The pace step is where an arm plugs in; how one is configured and whether it is a capability of the session is undecided. Deferred.
 - **Generator settings.** The model, the provider routing and the threshold are fixed constants. Revisit if quality or availability disappoints.

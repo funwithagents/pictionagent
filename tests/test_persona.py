@@ -206,6 +206,21 @@ def test_every_command_of_the_round_is_taught() -> None:
     assert game_command_names() - NOT_TAUGHT <= quoted
 
 
+def test_the_rules_ask_for_a_line_with_every_move() -> None:
+    rules = fragment("game_rules")
+
+    assert "every move you make comes with a short line in the same response" in rules
+    assert "when the drawing starts" in rules
+    assert "when the countdown starts" in rules
+
+
+def test_the_countdown_is_announced_with_its_length() -> None:
+    prompt = assemble_persona(CHARACTER, Capabilities(), grace_seconds=20)
+
+    assert "start_grace_period(20)` and, in the same response, announce it" in prompt
+    assert "20 seconds left to guess" in prompt
+
+
 def test_the_rules_keep_the_secret_out_of_every_word() -> None:
     rules = fragment("game_rules")
 
