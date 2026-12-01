@@ -1,0 +1,196 @@
+"""The page's render functions and its Blocks (specs/page.md)."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+import gradio as gr
+import pytest
+from PIL import Image
+from wica_interaction.embodiment import EmbodimentView
+
+from pictionagent.board import Reveal, RoundView
+from pictionagent.capabilities import Capabilities
+from pictionagent.controller import BodyView, GameController, GameView, SpeechView
+from pictionagent.drawer import Point, segments_of
+from pictionagent.page import (
+    SURFACE_FIELDS,
+    UNCHANGED,
+    banner_markdown,
+    body_markdown,
+    build_page,
+    canvas_svg,
+    changed,
+    render,
+    reveal_view,
+    round_markdown,
+    speech_markdown,
+)
+from pictionagent.world import GamePhase, RoundOutcome
+from tests.support import SQUARE
+
+
+def view(**round_fields: Any) -> GameView:
+    return GameView(
+        running=True,
+        missing=(),
+        capabilities=Capabilities(),
+        round=RoundView(**round_fields),
+        speech=None,
+    )
+
+
+# --- Render functions -----------------------------------------------------------------------------
+
+
+def test_an_empty_canvas_has_no_line() -> None:
+    svg = canvas_svg(())
+
+    assert svg.startswith("<svg")
+    assert "<line" not in svg
+
+
+def test_the_canvas_draws_each_segment_where_it_is() -> None:
+    svg = canvas_svg(segments_of(SQUARE))
+
+    lines = re.findall(
+        r'<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/>', svg
+    )
+    assert [tuple(float(v) for v in line) for line in lines] == [
+        (a.x, a.y, b.x, b.y) for a, b in segments_of(SQUARE)
+    ]
+    assert 'viewBox="0 0 512 512"' in svg
+
+
+@pytest.mark.parametrize(
+    ("phase", "outcome", "words"),
+    [
+        (GamePhase.IDLE, None, "Say hello"),
+        (GamePhase.DRAWING, None, "guess what it is"),
+        (GamePhase.GRACE, None, "last chance"),
+        (GamePhase.RESOLVED, RoundOutcome.GUESSED, "guessed"),
+        (GamePhase.RESOLVED, RoundOutcome.REVEALED, "time ran out"),
+        (GamePhase.RESOLVED, RoundOutcome.CANCELLED, "stopped"),
+    ],
+)
+def test_the_round_in_plain_words(
+    phase: GamePhase, outcome: RoundOutcome | None, words: str
+) -> None:
+    assert words in round_markdown("Animals", phase, outcome)
+    assert "Animals" in round_markdown("Animals", phase, outcome)
+
+
+def test_no_category_is_said() -> None:
+    assert "No category yet" in round_markdown(None, GamePhase.IDLE, None)
+
+
+def test_nothing_is_revealed_without_a_reveal() -> None:
+    assert reveal_view(None) == ("", None)
+
+
+def test_the_reveal_names_the_item_and_shows_its_picture() -> None:
+    image = Image.new("RGB", (4, 4))
+
+    text, shown = reveal_view(Reveal(item="giraffe", image=image))
+
+    assert "giraffe" in text
+    assert shown is image
+
+
+def test_the_banner_lists_each_line_escaped() -> None:
+    assert banner_markdown(()) == ""
+
+    banner = banner_markdown(["Agent: <no key>", "Drawing: token unset"])
+
+    assert "&lt;no key&gt;" in banner
+    assert "Drawing: token unset" in banner
+
+
+def test_speech_says_whether_it_listens_and_what_it_hears() -> None:
+    assert "Listening" in speech_markdown(SpeechView(True, None, "is it a"))
+    assert "is it a" in speech_markdown(SpeechView(True, None, "is it a"))
+    assert "Not listening" in speech_markdown(SpeechView(False, None, ""))
+    dead = speech_markdown(SpeechView(True, "device lost", ""))
+    assert "microphone stopped" in dead and "device lost" in dead
+
+
+def test_the_body_shows_its_status() -> None:
+    text = body_markdown(
+        BodyView(name="Reachy Mini", view=EmbodimentView(status="2 users"))
+    )
+
+    assert "Reachy Mini" in text and "2 users" in text
+
+
+# --- What a tick sends ----------------------------------------------------------------------------
+
+
+def test_the_first_tick_sends_everything() -> None:
+    assert UNCHANGED not in changed(render(view()), None)
+
+
+def test_an_unchanged_view_sends_nothing() -> None:
+    surfaces = render(view(category="Animals", version=3))
+
+    assert changed(render(view(category="Animals", version=3)), surfaces) == [
+        UNCHANGED
+    ] * len(SURFACE_FIELDS)
+
+
+def test_a_new_segment_sends_the_canvas() -> None:
+    before = render(view(version=1))
+    after = render(view(segments=((Point(0, 0), Point(1, 1)),), version=2))
+
+    values = dict(zip(SURFACE_FIELDS, changed(after, before), strict=True))
+
+    assert values["canvas"] is not UNCHANGED
+    assert "<line" in values["canvas"]
+    assert values["banner"] is UNCHANGED
+
+
+def test_a_banner_line_is_sent_when_it_appears() -> None:
+    before = render(view())
+    after = render(
+        GameView(
+            running=True,
+            missing=("Agent: no key",),
+            capabilities=Capabilities(),
+            round=RoundView(),
+            speech=None,
+        )
+    )
+
+    values = dict(zip(SURFACE_FIELDS, changed(after, before), strict=True))
+
+    assert "Agent: no key" in values["banner"]
+
+
+# --- The Blocks -----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("hears", [False, True])
+def test_the_page_builds_over_a_degraded_controller(hears: bool) -> None:
+    controller = GameController.degraded("config file 'x.json': bad")
+    controller.capabilities = Capabilities(hears_speech=hears)
+
+    page = build_page(controller)
+
+    assert isinstance(page, gr.Blocks)
+    markdown = [
+        block.value for block in page.blocks.values() if isinstance(block, gr.Markdown)
+    ]
+    assert any("config file 'x.json': bad" in str(value) for value in markdown)
+
+
+def test_the_body_panel_is_drawn_only_with_a_body() -> None:
+    controller = GameController.degraded("no session")
+    without = build_page(controller)
+    controller.capabilities = Capabilities(body="reachy", speaks_aloud=True)
+    with_body = build_page(controller)
+
+    def images(page: gr.Blocks) -> int:
+        return sum(isinstance(block, gr.Image) for block in page.blocks.values())
+
+    # The reveal's picture is always there; the body adds its camera.
+    assert images(with_body) == images(without) + 1

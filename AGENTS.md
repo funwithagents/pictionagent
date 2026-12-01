@@ -16,6 +16,7 @@ Where things live. This is a coarse, module-level map — for the full file inve
 | `tests/` | Fast, deterministic, no-network tests; mirrors the `src/pictionagent/` module structure |
 | `tests-e2e/` | Opt-in live tests that call real external services (not collected by default `pytest`) |
 | `prompts/` | The default host character (`host.md`), the one part of the persona meant to be edited |
+| `config.*.example.json` | The example configs, one per setup (text, computer, Reachy): templates to copy to a git-ignored `*.local.json` |
 
 ### `src/pictionagent/` modules
 
@@ -36,6 +37,7 @@ Where things live. This is a coarse, module-level map — for the full file inve
 | `src/pictionagent/controller.py` | The `GameController`: builds, starts and closes one session; the one object the page talks to | [session.md](specs/session.md), [page.md](specs/page.md) |
 | `src/pictionagent/board.py` | The round as the page shows it: segments, category, phase, the reveal once resolved | [page.md](specs/page.md) |
 | `src/pictionagent/conversation.py` | How the game reads in WICA's transcript, the secret masked | [page.md](specs/page.md) |
+| `src/pictionagent/page.py` | The Gradio page: pure render functions over the controller's snapshot, and the thin Blocks that mount them and WICA's panels | [page.md](specs/page.md) |
 | _(add your modules here as you build them)_ | | |
 
 **Keep this map current:** when you add, rename, or remove a top-level `src/pictionagent/` module or a root directory, update the map in the same change — same discipline as keeping spec/plan statuses honest (below). A test (`tests/test_project_map.py`) enforces that every `src/pictionagent/*.py` module appears here and vice-versa — and that the spec frontmatter (see below) stays honest too.
@@ -101,4 +103,5 @@ uv run ruff check .
 uv run ruff format .
 uv run pyright
 uv run pytest
+uv run pictionagent --config config.text.local.json   # play
 ```

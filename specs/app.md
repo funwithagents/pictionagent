@@ -10,7 +10,7 @@ tests:
 
 # App
 
-**Status:** Stable
+**Status:** Implemented
 
 ## Purpose
 
@@ -59,11 +59,14 @@ Three templates at the repository root, one per setup, safe to commit because th
 
 A user copies one to a git-ignored `*.local.json` and adapts it. Each names `prompts/host.md`, the default character ([persona.md](persona.md)), relative to its own location.
 
+The examples use the providers of WICA Interaction's own examples, so one machine setup serves both: the agent on Hugging Face (`openai/gpt-oss-120b` through Cerebras), speech recognition with `mlx-audio` (Parakeet, Apple silicon) behind the Silero voice-activity gate, the voice `phonon`. The `game` section names `WICA_HF_TOKEN` as its token variable, so one Hugging Face token serves the agent and the drawings.
+
+`main` takes the function that opens the session and the one that builds the page as keyword arguments: the tests run the whole lifecycle with a fake page that records its launch.
+
 ### Logging
 
 The package configures no logging on import. `main()` sets the process's level, as an entry point should.
 
 ## Open questions
 
-- **Which provider the examples name.** Each example must name one agent provider, one recogniser and one voice. To decide when the plan is written, from what is cheapest to try.
 - **A Setup tab, a config folder, start and stop from the page.** All deferred together ([page.md](page.md), [session.md](session.md)). They would change this spec's command and lifecycle, and nothing below it.

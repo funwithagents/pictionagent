@@ -65,9 +65,11 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
     # What the example configs and the test tiers run: both bodies, the simulator, the agent
-    # provider of the examples and of the end-to-end tier, its recogniser and its voices.
+    # providers of the examples (Hugging Face) and of the end-to-end tier (Anthropic), their
+    # recognisers (mlx-audio, Apple silicon only: elsewhere its extra installs nothing; Deepgram)
+    # and the voice.
     "pictionagent[voice,audio-processing,reachy,reachy-sim]",
-    "pictionagent[wica-anthropic,asr-deepgram,asr-silero,tts-phonon]",
+    "pictionagent[wica-anthropic,wica-huggingface-hub,asr-deepgram,asr-mlx-audio,asr-silero,tts-phonon]",
 ]
 
 [tool.uv.sources]

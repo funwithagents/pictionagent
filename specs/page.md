@@ -11,7 +11,7 @@ tests:
 
 # Page
 
-**Status:** Stable
+**Status:** Implemented
 
 ## Purpose
 
@@ -86,7 +86,7 @@ class GameView:
 | `speech_markdown` | `SpeechView` | The recogniser's status, the mic's health, the partial text |
 | `body_markdown` | `BodyView` | The body's status line |
 
-A surface is sent to the browser only when its content changed: the round's by `RoundView.version`, the others by comparing the rendered text.
+`render(view)` turns one `GameView` into every surface's content (`Surfaces`), and `changed(new, old)` says which differ from what a browser tab last received, kept per tab in a `gr.State`: the canvas and the reveal by `RoundView.version`, the others by their text. A timer tick sends only those, skipping the rest. Text from the session (a banner line, a category, what was heard) is escaped for Markdown, quotes left as they are.
 
 ### The conversation (`conversation.py`)
 

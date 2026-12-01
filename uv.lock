@@ -3184,7 +3184,7 @@ wica-openai-compatible = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "pictionagent", extra = ["asr-deepgram", "asr-silero", "audio-processing", "reachy", "reachy-sim", "tts-phonon", "voice", "wica-anthropic"] },
+    { name = "pictionagent", extra = ["asr-deepgram", "asr-mlx-audio", "asr-silero", "audio-processing", "reachy", "reachy-sim", "tts-phonon", "voice", "wica-anthropic", "wica-huggingface-hub"] },
     { name = "pyright" },
     { name = "pytest" },
     { name = "ruff" },
@@ -3232,7 +3232,7 @@ provides-extras = ["voice", "audio-processing", "reachy", "reachy-sim", "wica-an
 [package.metadata.requires-dev]
 dev = [
     { name = "pictionagent", extras = ["voice", "audio-processing", "reachy", "reachy-sim"], editable = "." },
-    { name = "pictionagent", extras = ["wica-anthropic", "asr-deepgram", "asr-silero", "tts-phonon"], editable = "." },
+    { name = "pictionagent", extras = ["wica-anthropic", "wica-huggingface-hub", "asr-deepgram", "asr-mlx-audio", "asr-silero", "tts-phonon"], editable = "." },
     { name = "pyright", specifier = ">=1.1.414" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },
