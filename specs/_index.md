@@ -16,7 +16,7 @@ Pictionagent is a draw-and-guess game hosted by an AI agent: the players pick a 
 | [world.md](world.md) | The game's World entries and which the model sees, the one transient `player_utterance` input, the `game_phase` derivation and its listener | Stable |
 | [commands.md](commands.md) | The catalog of game Commands with their World effects, the round-safety guards, how they are built over the World, the Drawer and the generator | Stable |
 | [drawing.md](drawing.md) | The World-free drawing engine: points and segments, the concept-to-points generator, the `Drawer`'s pace-then-publish playback, graceful stop | Stable |
-| [configuration.md](configuration.md) | The one config: its sections and their owners, the rules across them, the `game` section, the loader, secrets by environment variable | Stable |
+| [configuration.md](configuration.md) | The one config: its sections and their owners, the rules across them, the `game` section, the loader, secrets by environment variable | Implemented |
 | [capabilities.md](capabilities.md) | What a session can do (body, speaks aloud, hears speech, acts, perceives), computed from what actually started; read by the persona and the page only | Stable |
 | [persona.md](persona.md) | The system prompt assembled per session: the editable host character, the game rules, one packaged fragment per capability, the body's addendum | Stable |
 | [session.md](session.md) | One session per process, owned by a Gradio-free `GameController`: build, wiring, start, close, its synchronous verbs and single snapshot, the text voice used with no body, degraded sessions | Stable |

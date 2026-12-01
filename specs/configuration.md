@@ -7,7 +7,7 @@ tests:
 
 # Configuration
 
-**Status:** Stable
+**Status:** Implemented
 
 ## Purpose
 
@@ -88,7 +88,8 @@ class PictionagentConfig:
 - The order is: read and parse the file, unknown section, missing required section, the rules across sections, then each section through its owner's `from_dict`.
 - **One error type.** Everything that can be wrong with a file raises `ValueError`, with the owner's message unchanged for a field-level problem, so the entry point has one thing to catch ([app.md](app.md), "Degraded start").
 - **Relative paths resolve against the config file's directory**: the character file, a voice file.
-- **`body`** is the one field derived across sections: `reachy` present gives a `ReachyConfig`, else `tts` present gives a `ComputerConfig` (with `audio_processing` when present), else `None`. These are WICA Interaction's own config classes, which its two embodiments take. The loader fills them itself and does not call WICA Interaction's own loaders, which require speech recognition and accept a different set of sections. It does reuse their small helpers for reading the file and for the sections WICA Interaction owns.
+- **`body`** is the one field derived across sections: `reachy` present gives a `ReachyConfig`, else `tts` present gives a `ComputerConfig` (with `audio_processing` when present, all features off when absent), else `None`. These are WICA Interaction's own config classes, which its two embodiments take. The loader fills them itself and does not call WICA Interaction's own loaders, which require speech recognition and accept a different set of sections. It reuses their helpers for reading the file and for the `engine` blocks, and its parser of the `audio_processing` section, which is private to WICA Interaction: a rename there breaks this loader's tests, not a running game.
+- **The body without speech recognition.** WICA Interaction's config objects hold its shared sections as an `AppConfig` whose speech-recognition field is required. Without an `asr` section the loader fills it with `ASREngineConfig()`, every field at its default. Nothing reads it: of both embodiments, only the computer's echo canceller does, and the rules across sections allow it only together with `asr`. So a voice or a robot with typed guesses is a valid setup.
 - **Nothing is resolved here.** No environment variable and no prompt file is read, so a file loads with keys unset. Resolution happens when the session is built.
 
 ### Secrets
@@ -99,7 +100,6 @@ The drawing token is the one exception to "the session opens anyway" worth knowi
 
 ## Open questions
 
-- **A computer voice without speech recognition.** WICA Interaction's computer config object expects a speech-recognition config. Building it for a file with `tts` and no `asr` needs checking in the plan; if it cannot be done cleanly, `tts` needs `asr` for now.
 - **Noise suppression without a voice.** `audio_processing` needs `tts` only because the computer's embodiment, which owns the processing, cannot be built without a voice. To revisit with WICA Interaction.
 - **Hand signs.** A `vision` section is refused in v1. Adding it means one more optional section and one more capability.
 - **Editing the config on the page.** A Setup tab that checks the file, asks for missing keys and installs missing extras is deferred; the `game` section would then need a description of its fields for that tab.

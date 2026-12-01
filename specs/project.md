@@ -36,9 +36,9 @@ Structure and tooling for the Pictionagent project itself: Python version, depen
 - **Extras**, so a deployment installs only what its config uses; a missing one shows as a line on the page's banner, not a crash:
   - `voice` (the computer's voice), `audio-processing`, `reachy`, `reachy-sim`;
   - one per agent provider, one per speech-recognition provider, one per voice provider, each mirroring the extra of the library that owns it.
-- **Sibling sources.** WICA Interaction and the libraries behind it are first-party packages installed from their GitHub repositories, declared under `[tool.uv.sources]`.
+- **Sibling sources.** WICA Interaction and the libraries behind it (WICA, `asr-engine`, `tts-engine`, `reachy-mini-bridge`, `vision-modules`) are first-party packages installed from the `main` branch of their GitHub repositories, each declared under `[tool.uv.sources]`: uv does not inherit a dependency's own sources. The `pytorch-cpu` index and the PyGObject metadata are mirrored from WICA Interaction's `pyproject.toml` for the same reasons.
 
 ## Open questions
 
 - **Unused weight.** Depending on WICA Interaction installs what its own app needs and this one does not (its vision library, its tracing SDK). Harmless; it goes away if WICA Interaction is split into smaller pieces.
-- **Local co-development.** Whether the sibling sources point at GitHub or at local checkouts while both repositories change together is to settle in the first plan.
+- **Local co-development.** The sources point at GitHub, so a change in WICA Interaction reaches this app once it is on its `main` and `uv lock --upgrade-package` is run. Pointing at a local checkout (an editable path source) is a one-line change for a session that changes both.

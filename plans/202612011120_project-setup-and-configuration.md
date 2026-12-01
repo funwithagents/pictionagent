@@ -1,6 +1,6 @@
 # Project setup and configuration
 
-**Status:** Todo
+**Status:** Done
 
 Implements `specs/project.md` (the dependencies, extras and entry point added to it) and `specs/configuration.md` (the whole spec). Delivers a package that installs with its sibling dependencies and a loader that turns a config file into typed objects. Leaves out everything that runs: no controller, no page, and the `pictionagent` command points at a `main` that only loads the config and says so.
 

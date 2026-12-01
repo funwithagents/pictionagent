@@ -7,7 +7,53 @@ authors = [
     { name = "Thibault Hervier", email = "thibault@fr2g.io" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    # The embodiment protocol, the computer and Reachy embodiments and the ASR bridge
+    # (specs/project.md). It brings WICA with its Gradio panels and asr-engine.
+    "wica-interaction",
+    "wica[gradio]",
+    "asr-engine",
+    "gradio>=6",
+    # The drawing generator (specs/drawing.md): FLUX through Hugging Face Inference, OpenCV's
+    # contour extraction (headless: no GUI dependencies), the resampling, the source image.
+    "huggingface_hub>=1.27",
+    "opencv-python-headless>=4.10",
+    "numpy>=2",
+    "pillow",
+]
+
+[project.optional-dependencies]
+# One extra per body, per optional feature, per provider, so a deployment installs only what its
+# config uses; each mirrors WICA Interaction's extra of the same role (specs/project.md).
+voice = ["wica-interaction[computer]"]
+audio-processing = ["wica-interaction[audio-processing]"]
+reachy = ["wica-interaction[reachy]"]
+reachy-sim = ["wica-interaction[reachy-sim]"]
+wica-anthropic = ["wica[anthropic]"]
+wica-huggingface-hub = ["wica[huggingface-hub]"]
+wica-openai = ["wica[openai]"]
+wica-gemini = ["wica[gemini]"]
+wica-mistral = ["wica[mistral]"]
+wica-openai-compatible = ["wica[openai-compatible]"]
+asr-deepgram = ["asr-engine[deepgram]"]
+asr-mistral = ["asr-engine[mistral]"]
+asr-openai-compatible = ["asr-engine[openai-compatible]"]
+asr-mlx-audio = ["asr-engine[mlx-audio]"]
+asr-silero = ["asr-engine[silero]"]
+tts-elevenlabs = ["tts-engine[elevenlabs]"]
+tts-gradium = ["tts-engine[gradium]"]
+tts-mistral = ["tts-engine[mistral]"]
+tts-deepgram = ["tts-engine[deepgram]"]
+tts-gemini = ["tts-engine[gemini]"]
+tts-cartesia = ["tts-engine[cartesia]"]
+tts-openai = ["tts-engine[openai]"]
+tts-openai-compatible = ["tts-engine[openai-compatible]"]
+tts-pocket = ["tts-engine[pocket]"]
+tts-phonon = ["tts-engine[phonon]"]
+tts-kokoro = ["tts-engine[kokoro]"]
+
+[project.scripts]
+pictionagent = "pictionagent.app:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
@@ -18,6 +64,35 @@ dev = [
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+    # What the example configs and the test tiers run: both bodies, the simulator, the agent
+    # provider of the examples and of the end-to-end tier, its recogniser and its voices.
+    "pictionagent[voice,audio-processing,reachy,reachy-sim]",
+    "pictionagent[wica-anthropic,asr-deepgram,asr-silero,tts-phonon]",
+]
+
+[tool.uv.sources]
+pictionagent = { workspace = true }
+# The first-party sibling packages, from their GitHub repositories (specs/project.md). A
+# dependency's own `[tool.uv.sources]` is not inherited, so each is declared here.
+wica-interaction = { git = "https://github.com/funwithagents/wica-interaction", rev = "main" }
+wica = { git = "https://github.com/funwithagents/wica-framework", rev = "main" }
+asr-engine = { git = "https://github.com/funwithagents/asr-engine", rev = "main" }
+tts-engine = { git = "https://github.com/funwithagents/tts-engine", rev = "main" }
+reachy-mini-bridge = { git = "https://github.com/funwithagents/reachy-mini-bridge", rev = "main" }
+vision-modules = { git = "https://github.com/funwithagents/vision-modules", rev = "main" }
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv]
+# Mirrors WICA Interaction's: reachy-mini gates PyGObject to Linux, and PyGObject/pycairo are
+# sdist-only, so declaring their metadata lets uv lock the Linux side without building them.
+dependency-metadata = [
+    { name = "pygobject", version = "3.46.0", requires-dist = ["pycairo>=1.16.0"] },
+    { name = "pycairo", version = "1.29.1" },
 ]
 
 [tool.ruff]
@@ -26,6 +101,9 @@ target-version = "py312"  # keep in sync with requires-python
 [tool.pytest.ini_options]
 # Only the fast, deterministic tier is collected by default; tests-e2e/ is opt-in.
 testpaths = ["tests"]
+filterwarnings = [
+    "ignore:Setting the shape on a NumPy array has been deprecated:DeprecationWarning:sounddevice",
+]
 
 [tool.pyright]
 include = ["src", "tests", "tests-e2e"]  # type-check test code too, not just src

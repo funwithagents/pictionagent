@@ -17,6 +17,8 @@ dist/
 
 # Secrets / local env — live-tier credentials come from the environment, never committed
 .env
+# Local configs, copied from the committed examples and adapted (they may name local devices).
+*.local.json
 .env.*
 
 # OS cruft
