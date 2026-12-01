@@ -10,7 +10,7 @@ tests:
 
 # App
 
-**Status:** Draft
+**Status:** Stable
 
 ## Purpose
 

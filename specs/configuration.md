@@ -7,7 +7,7 @@ tests:
 
 # Configuration
 
-**Status:** Draft
+**Status:** Stable
 
 ## Purpose
 

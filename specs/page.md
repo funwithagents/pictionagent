@@ -11,7 +11,7 @@ tests:
 
 # Page
 
-**Status:** Draft
+**Status:** Stable
 
 ## Purpose
 

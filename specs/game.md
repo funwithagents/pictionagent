@@ -7,7 +7,7 @@ tests:
 
 # Game
 
-**Status:** Draft
+**Status:** Stable
 
 ## Purpose
 

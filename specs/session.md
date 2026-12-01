@@ -10,7 +10,7 @@ tests:
 
 # Session
 
-**Status:** Draft
+**Status:** Stable
 
 ## Purpose
 

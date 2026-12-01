@@ -7,7 +7,7 @@ tests:
 
 # Capabilities
 
-**Status:** Draft
+**Status:** Stable
 
 ## Purpose
 

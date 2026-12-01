@@ -13,7 +13,7 @@ tests:
 
 # Persona
 
-**Status:** Draft
+**Status:** Stable
 
 ## Purpose
 

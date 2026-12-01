@@ -10,7 +10,7 @@ tests:
 
 # Drawing
 
-**Status:** Draft
+**Status:** Stable
 
 ## Purpose
 

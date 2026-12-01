@@ -3,12 +3,13 @@ code:
   - tests/conftest.py
   - tests-e2e/conftest.py
   - tests-e2e/support.py
+  - tests/fakes.py
 tests:
 ---
 
 # Testing
 
-**Status:** Implemented
+**Status:** Updated
 
 ## Purpose
 
@@ -33,6 +34,14 @@ The `tests/` tier mirrors the `src/pictionagent/` module layout (`test_<module>.
 - **Functional, not tautological.** Exercise what a feature actually does — inputs → outputs, state changes, side effects — not that it runs or matches its own signature. A test that would pass against a broken implementation (asserting a constant, that an object isn't `None`, that a mock was called) isn't worth writing.
 - **Drive the public API like a real caller.** Prefer exercising the public surface the way a consumer would over reaching into internals; assert on the observable result.
 - **In the e2e tier, assert on behavior, not exact output.** Real service responses vary run to run, so a live test asserts a robust property ("a non-empty result came back", "the side effect happened"), never a specific string.
+
+## Whole rounds in the fast tier
+
+The fast tier does not stop at modules. `tests/fakes.py` holds the three stand-ins the game needs — a fake embodiment satisfying WICA Interaction's `Embodiment` protocol, a fake speech-recognition engine, and a fixed drawing generator — and with WICA's fake model scripted as the host, `tests/test_controller.py` plays whole rounds (guessed, revealed, cancelled) through the controller's public verbs and asserts on its snapshot. A round is therefore covered deterministically, with no network, before the live tier plays it for real.
+
+Every controller a test builds is closed, by a fixture, whatever the test did: a build starts a loop thread and may enter a body.
+
+The live tier's own design — its setups, its player, its rounds — is [e2e.md](e2e.md).
 
 ## Test isolation
 

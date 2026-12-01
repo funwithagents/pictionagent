@@ -8,6 +8,12 @@ Implementation plans for Pictionagent — each plan turns a settled part of a sp
 
 | Plan | Description | Status |
 |---|---|---|
+| [202612011120_project-setup-and-configuration.md](202612011120_project-setup-and-configuration.md) | Dependencies, extras and entry point; the config loader and the `game` section | Todo |
+| [202612011121_game-core.md](202612011121_game-core.md) | The drawing engine, the World entries and the game Commands, on a bare World | Todo |
+| [202612011122_capabilities-persona-and-text-voice.md](202612011122_capabilities-persona-and-text-voice.md) | The capabilities record, the persona fragments and their assembly, the text voice | Todo |
+| [202612011123_controller.md](202612011123_controller.md) | The `GameController`, the board and the conversation's display hook; whole rounds over fakes | Todo |
+| [202612011124_page-and-app.md](202612011124_page-and-app.md) | The render functions and the page, the `pictionagent --config` command, the example configs | Todo |
+| [202612011125_end-to-end-tier.md](202612011125_end-to-end-tier.md) | Real rounds on the text, computer and Reachy setups with a scripted player | Todo |
 | _(add plans here — see [_plan-template.md](_plan-template.md))_ | | |
 
 ## Status legend
