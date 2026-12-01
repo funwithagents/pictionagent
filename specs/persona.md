@@ -13,7 +13,7 @@ tests:
 
 # Persona
 
-**Status:** Stable
+**Status:** Implemented
 
 ## Purpose
 
@@ -64,7 +64,9 @@ Every fragment is written in the second person and stands on its own under its o
 
 The speaking fragments both teach the same `<say>` tag. That is deliberate: the host always speaks the same way, and only where the words go differs ([session.md](session.md), "The text voice").
 
-`reachy.md` is adapted from WICA Interaction's robot persona, which is one whole file and not a reusable fragment. The text is duplicated for now.
+`reachy.md` is adapted from WICA Interaction's robot persona, which is one whole file and not a reusable fragment. The text is duplicated for now. Its paragraphs that depend on a capability sit between `<!-- if acts -->` (or `perceives`) and `<!-- end -->`; the assembly keeps them, without the markers, or drops them.
+
+`clear_drawing` is the one game Command the rules do not teach: it is a picture-only reset outside the round's flow. A test checks that every other Command, and only names that exist in the code, appear in the rules.
 
 ### Invariants
 

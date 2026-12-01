@@ -15,6 +15,7 @@ Where things live. This is a coarse, module-level map — for the full file inve
 | `plans/` | Implementation plans turning settled specs into buildable steps — indexed by [plans/_index.md](plans/_index.md) |
 | `tests/` | Fast, deterministic, no-network tests; mirrors the `src/pictionagent/` module structure |
 | `tests-e2e/` | Opt-in live tests that call real external services (not collected by default `pytest`) |
+| `prompts/` | The default host character (`host.md`), the one part of the persona meant to be edited |
 
 ### `src/pictionagent/` modules
 
@@ -29,6 +30,9 @@ Where things live. This is a coarse, module-level map — for the full file inve
 | `src/pictionagent/drawing_generator.py` | The World-free concept-to-points generator: FLUX image, largest outline, resampling | [drawing.md](specs/drawing.md) |
 | `src/pictionagent/world.py` | The game's World entries, the transient player utterance, the `game_phase` derivation | [world.md](specs/world.md) |
 | `src/pictionagent/commands.py` | Every game Command and the round-safety guards | [commands.md](specs/commands.md) |
+| `src/pictionagent/capabilities.py` | What a session can do, computed from what actually came up | [capabilities.md](specs/capabilities.md) |
+| `src/pictionagent/persona.py` | The system prompt assembled per session from the character and the packaged fragments (`persona/*.md`) | [persona.md](specs/persona.md), [game.md](specs/game.md) |
+| `src/pictionagent/text_voice.py` | The output Command used when no body speaks | [session.md](specs/session.md) |
 | _(add your modules here as you build them)_ | | |
 
 **Keep this map current:** when you add, rename, or remove a top-level `src/pictionagent/` module or a root directory, update the map in the same change — same discipline as keeping spec/plan statuses honest (below). A test (`tests/test_project_map.py`) enforces that every `src/pictionagent/*.py` module appears here and vice-versa — and that the spec frontmatter (see below) stays honest too.

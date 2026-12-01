@@ -1,6 +1,6 @@
 # Capabilities, persona and the text voice
 
-**Status:** Todo
+**Status:** Done
 
 Implements `specs/capabilities.md`, `specs/persona.md`, the game-rules fragment of `specs/game.md`, and "The text voice" of `specs/session.md`. Delivers the three small pieces the controller composes: what a session can do, the prompt assembled from it, and the voice used with no body. Leaves out the controller itself.
 
