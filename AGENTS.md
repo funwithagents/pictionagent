@@ -83,6 +83,17 @@ The mapping is **many-to-many**: a file can be governed by several specs, so the
 
 Some tests call real external services over the network. They live in `tests-e2e/`, a directory separate from `tests/`, so the default `uv run pytest` never runs them — no network access or credentials are needed for the normal dev loop. Run them explicitly, and only when you actually want to verify against a live service. Tests that lack their required credentials should **skip**, not fail, so the tier is safe to run with only the keys you happen to have.
 
+The tier plays real rounds on three setups (specs/e2e.md):
+
+```
+uv run pytest tests-e2e/test_text.py                                   # WICA_ANTHROPIC_API_KEY
+WICA_E2E_MIC_DEVICE="BlackHole 2ch" uv run pytest tests-e2e/test_computer.py   # + DEEPGRAM_API_KEY, a virtual audio cable
+PICTIONAGENT_E2E_REACHY=1 WICA_E2E_MIC_DEVICE="BlackHole 2ch" uv run pytest tests-e2e/test_reachy.py   # + the MuJoCo simulator
+uv run pytest tests-e2e/test_drawing_live.py                           # PICTIONAGENT_HF_TOKEN
+```
+
+The computer and robot setups play the host's voice on the default output unless `WICA_E2E_SPEAKER_DEVICE` names another device. `WICA_E2E_FAIL_ON_MISSING=1` turns every skip into a failure.
+
 ## Implementation plans
 
 - Write implementation plans as files in the [plans](plans/) folder.

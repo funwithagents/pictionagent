@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.request
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -27,6 +28,7 @@ from support import (
     echo_device,
     fixed_generate,
     issued,
+    missing,
     require_device,
     require_env,
 )
@@ -135,6 +137,7 @@ def _running(
     out: Path,
     *,
     body_factory: Any = None,
+    arrive: Callable[[E2E], None] | None = None,
 ) -> Iterator[E2E]:
     config = load_config(config_path)
     kwargs: dict[str, Any] = {"generate": fixed_generate}
@@ -159,6 +162,7 @@ def _running(
             drawing_s=len(fixed_generate("").points)
             * config.game.segment_delay_ms
             / 1000,
+            arrive=arrive,
         )
         try:
             yield e2e
@@ -203,10 +207,44 @@ def computer(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[E2E]:
     )
 
 
+# Where the player stands in front of the robot (x ahead, y left, z up; metres from its base): about
+# 0.65 m from the camera, well outside its personal space, inside its face detector's range. The
+# portrait is the first of the pool the bridge's harness puts, hidden, in every scene it spawns.
+PLAYER_POSITION = (0.70, 0.0, 0.20)
+PLAYER_PORTRAIT = "face_1"
+SEEN_S = 20.0
+
+
+def _arrival(scene: Any) -> Callable[[E2E], None]:
+    """The player stepping in front of the robot: the portrait spawned, then the arrival checked to
+    reach the World (the robot's `user_event`) before anyone speaks. What the host does about it —
+    greet, follow with its head — is its own choice, and is not asserted."""
+
+    def arrive(e2e: E2E) -> None:
+        world = e2e.controller.world
+        assert world is not None
+        assert world.is_registered("user_event"), "the robot does not see people"
+        seen = InputLog(world, "user_event")
+        started = time.monotonic()
+        scene.spawn(PLAYER_POSITION, name=PLAYER_PORTRAIT)
+        arrived = seen.wait_for(
+            lambda value: any(getattr(c, "kind", None) == "arrived" for c in value),
+            within=SEEN_S,
+            after=started,
+        )
+        assert arrived is not None, (
+            f"the robot never saw the player arrive: {seen.delivered()}"
+        )
+        e2e.run.note(f"the player arrived: {arrived!r}")
+
+    return arrive
+
+
 @pytest.fixture
 def reachy(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[E2E]:
-    """The robot setup, on the simulator, opted in with PICTIONAGENT_E2E_REACHY=1. No echo: the
-    real robot cancels it in hardware, which the sim does not have."""
+    """The robot setup, on the simulator, opted in with PICTIONAGENT_E2E_REACHY=1. The player
+    stands in front of the robot before each round. No echo: the real robot cancels it in
+    hardware, which the sim does not have."""
     if os.environ.get(REACHY_OPT_IN) != "1":
         pytest.skip(
             f"the robot setup runs on the simulator: set {REACHY_OPT_IN}=1 to run it"
@@ -228,11 +266,22 @@ def reachy(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[E2E]:
             "the run spawn its own",
             pytrace=False,
         )
+    scene = request.getfixturevalue("sim_scene")
+    if scene is None:
+        missing("the simulator has no scene to put the player in")
+    scene.clear()
     path = _fill(
         "reachy.json",
         {"reachy.robot": robot_options(host, port)},
         tmp_path / "config.json",
     )
-    yield from _running(
-        request, path, lambda _controller: SpokenPlayer(voice), tmp_path
-    )
+    try:
+        yield from _running(
+            request,
+            path,
+            lambda _controller: SpokenPlayer(voice),
+            tmp_path,
+            arrive=_arrival(scene),
+        )
+    finally:
+        scene.clear()

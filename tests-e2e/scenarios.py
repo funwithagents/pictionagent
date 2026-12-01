@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from player import Player, secret
@@ -26,6 +27,9 @@ from pictionagent.world import DrawingStatus, RoundOutcome
 REACT_S = 60.0
 HEARD_S = 30.0
 ATTEMPTS = 3
+# How long the host must stay quiet before the player speaks: longer than WICA's coalescing window
+# (0.2 s), so a step an output's end wakes has started, and shows, by then.
+QUIET_S = 0.5
 
 OPENING = [
     "Hi! Let's play a round with Animals. Pick one and start drawing, please.",
@@ -48,16 +52,85 @@ class E2E:
     player: Player
     utterances: InputLog
     drawing_s: float  # how long the whole drawing takes, at the config's pace
+    # On the robot: the player steps in front of it before the round, and is seen.
+    arrive: Callable[[E2E], None] | None = None
 
 
 def _words(text: str) -> set[str]:
     return set(re.findall(r"[a-z]+", text.lower()))
 
 
+def _fate(e2e: E2E, since: float, within: float) -> str | None:
+    """What became of the first utterance written after the wall-clock time *since*: "observed" by
+    a reaction, "dropped" (it reached the host mid-reaction), or None if neither yet."""
+    deadline = time.monotonic() + within
+    while time.monotonic() < deadline:
+        for event in e2e.run.timeline():
+            if event.t >= since and event.key == w.PLAYER_UTTERANCE:
+                if event.kind == "trigger_observed":
+                    return "observed"
+                if event.kind == "trigger_dropped":
+                    return "dropped"
+        time.sleep(0.05)
+    return None
+
+
 def say(e2e: E2E, text: str) -> None:
-    """Say *text* once the host can take it, and, when spoken, check it was heard."""
-    ready = e2e.run.wait_for("ready", within=REACT_S)
-    assert ready.ok, ready.detail
+    """Say *text* until the host has observed it. WICA drops an input that reaches the host while
+    it is reasoning (a v1 limit, specs/game.md): a person whose guess was not heard says it again,
+    and so does the player, up to three times. Each drop is noted in the run's report."""
+    for _attempt in range(ATTEMPTS):
+        since = time.time()
+        _say_once(e2e, text)
+        fate = _fate(e2e, since, HEARD_S)
+        if fate == "observed":
+            return
+        e2e.run.note(f"{text!r} was {fate or 'not observed'}; said again")
+    raise AssertionError(f"the host never observed {text!r} in {ATTEMPTS} attempts")
+
+
+def _speaking(run: TestRun) -> bool:
+    """Whether an output (the host's voice) has started and not ended."""
+    open_outputs: set[str] = set()
+    for event in run.timeline():
+        if event.call_id is None:
+            continue
+        if event.kind == "command_issued" and event.is_output:
+            open_outputs.add(event.call_id)
+        elif event.kind == "command_state" and event.state in (
+            "complete",
+            "failed",
+            "cancelled",
+        ):
+            open_outputs.discard(event.call_id)
+    return bool(open_outputs)
+
+
+def wait_quiet(e2e: E2E) -> None:
+    """Wait until the host can take a line and is not about to start a step: the harness's
+    `ready` (no reaction in flight), the host not speaking (the end of its speech may wake a step,
+    through a `<next>` note), both held for `QUIET_S`. `idle` would also wait for the drawing and
+    the countdown to end, which would make guessing during them impossible."""
+    deadline = time.monotonic() + REACT_S
+    while time.monotonic() < deadline:
+        ready = e2e.run.wait_for("ready", within=max(deadline - time.monotonic(), 0.1))
+        assert ready.ok, ready.detail
+        if _speaking(e2e.run):
+            time.sleep(0.05)
+            continue
+        before = len(e2e.run.timeline())
+        time.sleep(QUIET_S)
+        timeline = e2e.run.timeline()
+        if not any(
+            event.kind == "prompt" for event in timeline[before:]
+        ) and not _speaking(e2e.run):
+            return
+    raise AssertionError(f"the host never went quiet within {REACT_S}s")
+
+
+def _say_once(e2e: E2E, text: str) -> None:
+    """Say *text* once the host is quiet, and, when spoken, check it was heard."""
+    wait_quiet(e2e)
     started = time.monotonic()
     e2e.player.say(text)
     if e2e.player.spoken:
@@ -80,7 +153,10 @@ def _world_is(e2e: E2E, predicate, within: float) -> bool:
 
 def open_round(e2e: E2E) -> str:
     """Ask to play until the drawing runs; return the secret. Nudged up to three times: a live
-    model may answer with a plain line and then wait."""
+    model may answer with a plain line and then wait. On the robot, the player first steps in
+    front of it."""
+    if e2e.arrive is not None:
+        e2e.arrive(e2e)
     for line in OPENING:
         say(e2e, line)
         if _world_is(

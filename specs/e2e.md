@@ -62,7 +62,7 @@ The `game` section is set for testing, with no test-only prompt:
 | Field | Value | Why |
 |---|---|---|
 | `categories` | `["Animals"]` | The host cannot spend turns on the choice, and the items are common words that speech recognition hears well |
-| `segment_delay_ms` | Long enough for the drawing to last about 30 seconds | A spoken guess, its recognition and the host's reaction must fit inside the drawing |
+| `segment_delay_ms` | 500 ms for the text setup, 1250 ms for the spoken ones: the 24-segment drawing lasts 12 s or 30 s | A guess and the host's reaction must fit inside the drawing; a spoken one also needs its speech and its recognition |
 | `grace_seconds` | `3` | The time-out round should not wait ten seconds |
 
 ### The drawing
@@ -79,7 +79,9 @@ The `game` section is set for testing, with no test-only prompt:
 
 Lines are full sentences ("I think it is a giraffe"), since short utterances are recognised poorly.
 
-**Every line starts from a settled host.** WICA drops an input that arrives while a reaction is in flight. So before each line the player waits until no reaction is in flight and no short Command runs; a long-running one (the drawing, the countdown) does not count, since speaking during those is the point.
+**Every line starts from a quiet host.** WICA drops an input that arrives while a reaction is in flight. So before each line the player waits for the harness's `ready` (no reaction in flight), and for the host not to be speaking, both held for half a second: the end of the host's speech can wake a step (a `<next>` note), and half a second is longer than WICA's coalescing window, so such a step has started, and shows, by then. The harness's `idle` is not used: it also waits for running Commands, and the drawing and the countdown run for the whole round, when guessing is the point.
+
+**A dropped line is said again.** A spoken line still takes seconds to say and to recognise, and the drawing finishing or the countdown expiring can wake the host meanwhile, as with a real player. The harness records whether the utterance was observed by a reaction or dropped; a dropped one is said again, up to three times, and each drop is noted in the run's report.
 
 ### The room
 
@@ -147,6 +149,8 @@ tests-e2e/
 ```
 
 Each setup's fixture builds a real `GameController` from its config with only the `generate` seam replaced, asserts nothing is missing, starts it, yields it with its player, and closes it in a `finally`.
+
+**The robot is opted in.** The simulator is a shared resource on a developer's machine, so the robot's fixture runs only with `PICTIONAGENT_E2E_REACHY=1`, and the bridge's pytest plugin, which spawns or borrows the simulator, is loaded only then. Without it the robot's rounds skip, saying so.
 
 ## Open questions
 

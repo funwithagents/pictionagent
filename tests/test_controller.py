@@ -7,6 +7,8 @@ host (tests/host.py), with WICA's real agent, World and Commands in between.
 from __future__ import annotations
 
 import asyncio
+import threading
+import time
 from collections.abc import Callable, Iterator
 from datetime import timedelta
 from pathlib import Path
@@ -14,7 +16,7 @@ from typing import Any
 
 import pytest
 from asr_engine.config import ASREngineConfig
-from wica import TextPart
+from wica import OutputStream, TextPart
 from wica.config import WicaConfig
 from wica_interaction.computer.config import ComputerConfig
 from wica_interaction.config import AppConfig
@@ -531,3 +533,42 @@ def test_a_body_view_is_read_from_the_body(sessions: Callable[..., Session]) -> 
     assert view is not None
     assert view.name == "Reachy Mini"
     assert view.view.status == "fake body status"
+
+
+class StuckVoiceBody(FakeEmbodiment):
+    """A body whose voice never finishes and ignores being cancelled, as a stuck audio playback
+    does."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.speaking = threading.Event()
+
+    async def say(self, text: OutputStream) -> str:
+        """Your voice: spoken aloud to the players."""
+        self.speaking.set()
+        while True:
+            try:
+                await asyncio.sleep(3600)
+            except asyncio.CancelledError:
+                continue
+
+
+def test_close_is_bounded_when_the_voice_is_stuck(
+    sessions: Callable[..., Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import pictionagent.controller as controller_module
+
+    monkeypatch.setattr(controller_module, "_STEP_TIMEOUT_S", 0.5)
+    body = StuckVoiceBody()
+    session = sessions(body=body)
+    session.controller.start()
+    session.say("Let's play!")
+    assert body.speaking.wait(ROUND_TIMEOUT)
+
+    started = time.monotonic()
+    session.controller.close()
+
+    # WICA gives up on a Command that will not cancel after its own drain timeout (5 s); every
+    # step after it is bounded by the controller.
+    assert time.monotonic() - started < 12
+    assert body.events == ["enter", "exit"]
