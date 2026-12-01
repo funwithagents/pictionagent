@@ -15,6 +15,7 @@ Where things live. This is a coarse, module-level map — for the full file inve
 | `plans/` | Implementation plans turning settled specs into buildable steps — indexed by [plans/_index.md](plans/_index.md) |
 | `tests/` | Fast, deterministic, no-network tests; mirrors the `src/pictionagent/` module structure |
 | `tests-e2e/` | Opt-in live tests that call real external services (not collected by default `pytest`) |
+| `.github/workflows/` | Continuous integration: the static gate and the fast tier on every pull request, the end-to-end tier on `main` — [specs/ci.md](specs/ci.md) |
 | `prompts/` | The default host character (`host.md`), the one part of the persona meant to be edited |
 | `config.*.example.json` | The example configs, one per setup (the computer typed or spoken, the Reachy Mini): templates to copy to a git-ignored `*.local.json` |
 
@@ -103,7 +104,7 @@ The computer and robot setups play the host's voice on the default output unless
 
 ## Verification
 
-After any code change, run linting, type checking, and tests, and fix any failures before considering the work done.
+After any code change, run linting, type checking, and tests, and fix any failures before considering the work done. CI runs the same gate on every pull request ([specs/ci.md](specs/ci.md)).
 
 ## Commands
 

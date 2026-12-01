@@ -182,7 +182,9 @@ def _running(
 def computer_typed(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[E2E]:
     """The computer, typed: no voice, typed lines."""
     require_env("WICA_ANTHROPIC_API_KEY")
-    yield from _running(request, str(CONFIGS / "computer-typed.json"), TypedPlayer, tmp_path)
+    yield from _running(
+        request, str(CONFIGS / "computer-typed.json"), TypedPlayer, tmp_path
+    )
 
 
 @pytest.fixture
