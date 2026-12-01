@@ -4,6 +4,7 @@ code:
   - tests-e2e/conftest.py
   - tests-e2e/support.py
   - tests/fakes.py
+  - tests/host.py
 tests:
 ---
 
@@ -37,7 +38,7 @@ The `tests/` tier mirrors the `src/pictionagent/` module layout (`test_<module>.
 
 ## Whole rounds in the fast tier
 
-The fast tier does not stop at modules. `tests/fakes.py` holds the three stand-ins the game needs — a fake embodiment satisfying WICA Interaction's `Embodiment` protocol, a fake speech-recognition engine, and a fixed drawing generator — and with WICA's fake model scripted as the host, `tests/test_controller.py` plays whole rounds (guessed, revealed, cancelled) through the controller's public verbs and asserts on its snapshot. A round is therefore covered deterministically, with no network, before the live tier plays it for real.
+The fast tier does not stop at modules. `tests/fakes.py` holds the three stand-ins the game needs — a fake embodiment satisfying WICA Interaction's `Embodiment` protocol, a fake speech-recognition engine, and a fixed drawing generator — and with WICA's fake model made into a reactive host (`tests/host.py`, deciding each step from the game's state rather than replaying a fixed script), `tests/test_controller.py` plays whole rounds (guessed, revealed, cancelled) through the controller's public verbs and asserts on its snapshot. A round is therefore covered deterministically, with no network, before the live tier plays it for real.
 
 Every controller a test builds is closed, by a fixture, whatever the test did: a build starts a loop thread and may enter a body.
 

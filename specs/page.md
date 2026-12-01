@@ -102,7 +102,7 @@ The conversation is WICA's own transcript (`TranscriptLog` and its panel), which
 
 The secret is kept off the players' view by **redaction**, in two places:
 
-- **In the conversation**, the display hook masks `set_item`'s argument. The Command still shows, so the players see that the host has chosen something.
+- **In the conversation**, `set_item`'s argument is hidden. The Command still shows, so the players see that the host has chosen something. Two things do it: `mask_secret` subscribes to the agent's instrumentation events before the transcript does and replaces the argument in the copy every later subscriber receives, which WICA allows without touching what the Command itself gets; and the display hook hides it again on every later state of the Command. Without the first, the transcript would draw the raw argument when the Command starts. `set_item`'s reply does not repeat the item, since the transcript shows each result in clear.
 - **On the board**, the item and the image are revealed only once `round_outcome` is set, and are read at that moment. Before that, `reveal` is `None`.
 
 What redaction does not cover:
@@ -135,7 +135,6 @@ WICA's transcript and debug panels are Gradio components with their own timers; 
 
 ## Open questions
 
-- **The first rendering of `set_item`.** WICA's transcript draws a Command's item when it starts, with its raw arguments, and applies the display hook from its first state change on. `set_item` returns at once, so the raw argument may be on screen for a fraction of a second, or not at all. The plan must check, and if it shows, either WICA's transcript applies the hook at that first rendering too, or this app wraps it.
 - **Private text naming the secret.** The instruction in the game rules is a mitigation, not a guarantee. If play shows the host slipping, the conversation needs a way to hide private text, which WICA's transcript does not offer today.
 - **A separate players' screen.** One page relies on redaction and on the operator leaving the debug toggle off. A second, read-only page for the players (the game surface alone) would remove that reliance. Deferred until the game is played in front of people.
 - **Smoother drawing.** Segments arrive in the browser in batches at the timer's rate. Animating them in the browser would look better; the board's segment list is already what such a canvas would consume.

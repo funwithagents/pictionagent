@@ -103,6 +103,8 @@ target-version = "py312"  # keep in sync with requires-python
 testpaths = ["tests"]
 filterwarnings = [
     "ignore:Setting the shape on a NumPy array has been deprecated:DeprecationWarning:sounddevice",
+    # WICA Interaction imports a WICA name WICA has since renamed; not this project's import.
+    "ignore:wica.config.MissingEnvError is deprecated:DeprecationWarning",
 ]
 
 [tool.pyright]

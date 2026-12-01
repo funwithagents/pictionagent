@@ -23,7 +23,7 @@ Out of scope: the entries these Commands read and write ([world.md](world.md)), 
 |---|---|---|
 | `start_round()` | sync | Opens a fresh round: resets `round_outcome`, `grace_status`, `secret_item` and the drawing payload, and clears the drawing surfaces. Keeps `selected_category`. Refused while a round is live. |
 | `set_category(category)` | sync | Writes `selected_category` if the argument matches an entry of `categories` (case-insensitive, stored in its canonical form); otherwise refuses and lists the categories. |
-| `set_item(item)` | sync | Writes `secret_item`. |
+| `set_item(item)` | sync | Writes `secret_item`. Its reply does not repeat the item: the conversation shows every Command's result ([page.md](page.md), "The secret"). |
 | `generate_drawing()` | async, network | Reads `secret_item` (refuses if unset), generates the points and the source image, writes `drawing_points`, `drawing_image`, and `drawing_status = ready`. |
 | `start_drawing()` | long-running | Requires `drawing_status = ready` and a point list. Writes `running`, plays the drawing on the `Drawer`, then writes `done` or `stopped`. Its completion wakes the host. |
 | `stop_drawing()` | sync | Asks the running drawing to finish at the next segment. |

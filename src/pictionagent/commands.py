@@ -83,7 +83,8 @@ def build_commands(
         """Secretly record the item you will draw, within the current category. This is the only
         place the item goes: never say it or write it anywhere else until the round is over."""
         world.update(w.SECRET_ITEM, item)
-        return f"Secret item set to {item!r}."
+        # The reply does not repeat the item: the conversation shows every Command's result.
+        return "Secret item recorded. Now generate its drawing."
 
     async def start_grace_period(seconds: int) -> str:
         """Start the countdown once the drawing has finished on its own, with the number of

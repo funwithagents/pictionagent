@@ -33,6 +33,9 @@ Where things live. This is a coarse, module-level map — for the full file inve
 | `src/pictionagent/capabilities.py` | What a session can do, computed from what actually came up | [capabilities.md](specs/capabilities.md) |
 | `src/pictionagent/persona.py` | The system prompt assembled per session from the character and the packaged fragments (`persona/*.md`) | [persona.md](specs/persona.md), [game.md](specs/game.md) |
 | `src/pictionagent/text_voice.py` | The output Command used when no body speaks | [session.md](specs/session.md) |
+| `src/pictionagent/controller.py` | The `GameController`: builds, starts and closes one session; the one object the page talks to | [session.md](specs/session.md), [page.md](specs/page.md) |
+| `src/pictionagent/board.py` | The round as the page shows it: segments, category, phase, the reveal once resolved | [page.md](specs/page.md) |
+| `src/pictionagent/conversation.py` | How the game reads in WICA's transcript, the secret masked | [page.md](specs/page.md) |
 | _(add your modules here as you build them)_ | | |
 
 **Keep this map current:** when you add, rename, or remove a top-level `src/pictionagent/` module or a root directory, update the map in the same change — same discipline as keeping spec/plan statuses honest (below). A test (`tests/test_project_map.py`) enforces that every `src/pictionagent/*.py` module appears here and vice-versa — and that the spec frontmatter (see below) stays honest too.

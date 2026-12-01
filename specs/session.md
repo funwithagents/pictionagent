@@ -5,12 +5,12 @@ code:
 tests:
   - tests/test_controller.py
   - tests/test_text_voice.py
-  - tests-e2e/test_round_live.py
+  - tests/host.py
 ---
 
 # Session
 
-**Status:** Stable
+**Status:** Implemented
 
 ## Purpose
 
@@ -111,7 +111,9 @@ So the model always speaks through `<say>`, in every setup, and its text outside
 4. Exit the body.
 5. Stop the loop.
 
-It is safe on a controller that was never started, and on a degraded one.
+It is safe on a controller that was never started, and on a degraded one. Closing the agent is enough to end a drawing or a countdown in flight: WICA stops the agent before the World and cancels its running Commands, so the Commands need no shutdown hook of their own.
+
+The ASR engine is constructed before the agent, with no reference to it; only the bridge around it needs the World, and it is built after. So the persona is told whether the players are heard from what actually came up.
 
 ### Degraded sessions
 
@@ -125,10 +127,10 @@ It is safe on a controller that was never started, and on a degraded one.
 
 ### Test seams
 
-The constructor takes the body factory, the ASR engine factory and the `generate` function as keyword arguments. The fast tests drive a whole round through the controller's public verbs over a fake body, a fake engine and a fake generator, with WICA's fake model, and assert on `snapshot()`.
+The constructor takes the body factory, the ASR engine factory and the `generate` function as keyword arguments. The fast tests drive a whole round through the controller's public verbs over a fake body, a fake engine and a fake generator, and assert on `snapshot()`.
+
+The host in those tests is WICA's fake model made reactive (`tests/host.py`): instead of replaying a fixed script, one step per reasoning call, it decides each step from the game's state, one move at a time. How many reasoning calls a round takes depends on how wakes coalesce, so a fixed script would drift; a reactive host plays the same round whatever the timing.
 
 ## Open questions
 
-- **Build order and `hears_speech`.** The engine is constructed before the persona so the persona is truthful about speech. The plan must confirm the engine can be constructed before the agent, with no reference to it.
-- **Commands at close.** Whether WICA's close reliably ends a countdown waiting on an event, or the Commands need an explicit shutdown hook, is for the plan to verify ([commands.md](commands.md)).
 - **Start and stop from the page.** One session per process means a config change needs a relaunch. A session the page starts and stops, with the config edited on the page, is deferred; it would add a cycle object above the controller without changing it.

@@ -123,3 +123,44 @@ class FakeEmbodiment:
 def _conforms(body: FakeEmbodiment) -> Embodiment:
     """Type-checked by pyright: the fake must keep matching the protocol the controller uses."""
     return body
+
+
+# --- Speech recognition ---------------------------------------------------------------------------
+
+
+class FakeASREngine:
+    """The slice of asr-engine's ``ASREngine`` the bridge and the controller touch. ``hear`` plays a
+    closed segment through the bridge, as the engine does when someone finishes speaking."""
+
+    def __init__(self, *, raise_on_start: str | None = None) -> None:
+        self.on_speech_segment: Any = None
+        self.audio_source: AudioSource | None = None
+        self.dictating = False
+        self.segmentation_mode = "utterance"
+        self.vad_state = None
+        self.started = False
+        self.stopped = False
+        self._raise_on_start = raise_on_start
+
+    async def start(self) -> None:
+        if self._raise_on_start is not None:
+            raise RuntimeError(self._raise_on_start)
+        self.started = True
+
+    async def stop(self) -> None:
+        self.started = False
+        self.stopped = True
+
+    def status(self) -> dict[str, Any]:
+        return {"running": self.started}
+
+    async def hear(self, transcript: str, *, final: bool = True) -> None:
+        from asr_engine.segmenter import SpeechSegment
+
+        await self.on_speech_segment(
+            SpeechSegment(
+                transcript=transcript,
+                is_final=final,
+                end_reason="utterance" if final else None,
+            )
+        )
