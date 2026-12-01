@@ -179,15 +179,15 @@ def _running(
 
 
 @pytest.fixture
-def text(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[E2E]:
-    """The text setup: no body, typed lines."""
+def computer_typed(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[E2E]:
+    """The computer, typed: no voice, typed lines."""
     require_env("WICA_ANTHROPIC_API_KEY")
-    yield from _running(request, str(CONFIGS / "text.json"), TypedPlayer, tmp_path)
+    yield from _running(request, str(CONFIGS / "computer-typed.json"), TypedPlayer, tmp_path)
 
 
 @pytest.fixture
-def computer(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[E2E]:
-    """The computer setup: the cable as the host's mic, its voice on the speaker device, echo
+def computer_spoken(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[E2E]:
+    """The computer, spoken: the cable as the host's mic, its voice on the speaker device, echo
     cancellation on when the room plays the host's voice back."""
     require_env("WICA_ANTHROPIC_API_KEY")
     require_env("DEEPGRAM_API_KEY")
@@ -201,7 +201,7 @@ def computer(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[E2E]:
             "enabled": True,
             "stream_delay_ms": 50,
         }
-    path = _fill("computer.json", values, tmp_path / "config.json")
+    path = _fill("computer-spoken.json", values, tmp_path / "config.json")
     yield from _running(
         request, path, lambda _controller: SpokenPlayer(voice, echo), tmp_path
     )

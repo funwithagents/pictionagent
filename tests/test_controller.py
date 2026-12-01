@@ -65,8 +65,10 @@ def config(
         body_config = ReachyConfig.__new__(ReachyConfig)
         body_config.app = app
     elif body == "computer":
+        # The spoken computer: its voice's config is never read, the fake body is built instead.
         body_config = ComputerConfig.__new__(ComputerConfig)
         body_config.app = app
+        body_config.tts_engine = object()  # type: ignore[assignment]
     return PictionagentConfig(
         wica=agent,
         game=game or GameConfig(segment_delay_ms=100, grace_seconds=1),
@@ -95,9 +97,16 @@ class Session:
         self.engine = engine
         self.mics: list[Any] = []
 
-        def body_factory(_config: Any) -> Any:
-            assert body is not None
-            return body
+        # The body asked for; any other — the computer without a voice, built when no body is
+        # given or when the robot cannot be entered — is a voiceless fake computer.
+        self.computer: FakeEmbodiment | None = None
+
+        def body_factory(config: Any) -> Any:
+            asked = isinstance(config, ReachyConfig) or kind == "computer"
+            if body is not None and asked:
+                return body
+            self.computer = FakeEmbodiment(display_name="computer", speaks=False)
+            return self.computer
 
         def engine_factory(_config: ASREngineConfig, mic: Any) -> Any:
             self.mics.append(mic)
@@ -265,18 +274,20 @@ def test_the_secret_never_reaches_the_conversation_before_the_end(
 # --- Without a body, and with one -----------------------------------------------------------------
 
 
-def test_with_no_body_the_host_writes(sessions: Callable[..., Session]) -> None:
+def test_the_computer_without_a_voice_writes(sessions: Callable[..., Session]) -> None:
     session = sessions()
     session.controller.start()
+    assert session.controller.body is session.computer
 
     session.say("hello")
 
     wait_for(lambda: bool(session.models[0].calls), timeout=ROUND_TIMEOUT)
     caps = session.controller.capabilities
-    assert caps.body == "none" and not caps.speaks_aloud and not caps.hears_speech
+    assert caps.body == "computer" and not caps.speaks_aloud and not caps.hears_speech
     persona = session.persona()
     assert "The players read you on their screen" in persona
     assert "The players type to you" in persona
+    assert "Your body" not in persona
     assert "You are the host of a draw-and-guess game" in persona
     wait_for(lambda: "Animals it is!" in transcript_text(session.controller))
 
@@ -395,7 +406,7 @@ def test_input_before_start_is_dropped(sessions: Callable[..., Session]) -> None
 # --- Degraded sessions ----------------------------------------------------------------------------
 
 
-def test_a_body_that_cannot_enter_leaves_a_text_game(
+def test_a_robot_that_cannot_enter_leaves_the_computer(
     sessions: Callable[..., Session],
 ) -> None:
     body = FakeEmbodiment(
@@ -405,8 +416,10 @@ def test_a_body_that_cannot_enter_leaves_a_text_game(
     session.controller.start()
 
     assert "Reachy Mini: no robot" in session.controller.missing
-    assert session.controller.body is None
-    assert session.controller.capabilities.body == "none"
+    # The computer instead, without a voice: the game is played by typing.
+    assert session.controller.capabilities.body == "computer"
+    assert not session.controller.capabilities.speaks_aloud
+    assert session.controller.body is session.computer
     session.say("Let's play!")
     session.wait_phase(GamePhase.RESOLVED)
     assert body.said == []
@@ -572,3 +585,42 @@ def test_close_is_bounded_when_the_voice_is_stuck(
     # step after it is bounded by the controller.
     assert time.monotonic() - started < 12
     assert body.events == ["enter", "exit"]
+
+
+def test_the_computers_own_addendum_is_left_out(
+    sessions: Callable[..., Session],
+) -> None:
+    computer = FakeEmbodiment(
+        display_name="computer",
+        prompt_addendum="\n\n## Your replies are shown as text\n\nThe person talks out loud.",
+    )
+    session = sessions(body=computer, kind="computer")
+    session.controller.start()
+    session.say("hello")
+    wait_for(lambda: bool(session.models[0].calls), timeout=ROUND_TIMEOUT)
+
+    caps = session.controller.capabilities
+    assert (caps.body, caps.speaks_aloud) == ("computer", True)
+    assert "Your replies are shown as text" not in session.persona()
+    assert "Your voice speaks it out loud" in session.persona()
+
+
+def test_not_even_a_computer_still_plays_by_typing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    install(monkeypatch, Host())
+
+    def no_body(_config: Any) -> Any:
+        return FakeEmbodiment(
+            display_name="computer", enter_error=RuntimeError("no audio")
+        )
+
+    controller = GameController(config(), body_factory=no_body, generate=fixed_generate)
+    try:
+        assert controller.body is None
+        assert controller.capabilities.body == "none"
+        assert "computer: no audio" in controller.missing
+        assert controller.wica is not None
+        assert controller.wica.agent.output_command_name == "say"
+    finally:
+        controller.close()

@@ -47,13 +47,15 @@ def smallest(**sections: Any) -> dict[str, Any]:
 # --- The whole file -------------------------------------------------------------------------------
 
 
-def test_the_smallest_file_plays_by_typing(tmp_path: Path) -> None:
+def test_the_smallest_file_is_the_computer_without_a_voice(tmp_path: Path) -> None:
     config = load_config(write(tmp_path, smallest()))
 
     assert config.game == GameConfig()
     assert config.game.categories == DEFAULT_CATEGORIES
     assert config.asr is None
-    assert config.body is None
+    assert isinstance(config.body, ComputerConfig)
+    assert config.body.tts_engine is None
+    assert not config.body.processing_on
     assert config.wica.agent.model == "claude-haiku-5-5"
 
 
@@ -110,7 +112,7 @@ def test_a_required_section_missing_is_refused(
             "'audio_processing' needs",
         ),
         (
-            {"asr": ASR, "audio_processing": AUDIO_PROCESSING},
+            {"audio_processing": AUDIO_PROCESSING},
             "'audio_processing' needs",
         ),
     ],
@@ -130,7 +132,8 @@ def test_a_section_set_to_null_is_off(tmp_path: Path) -> None:
     )
 
     assert config.asr is None
-    assert config.body is None
+    assert isinstance(config.body, ComputerConfig)
+    assert config.body.tts_engine is None
 
 
 def test_a_file_loads_with_every_key_variable_unset(
@@ -161,12 +164,29 @@ def test_the_character_file_resolves_against_the_config_directory(
 # --- The body -------------------------------------------------------------------------------------
 
 
-def test_speech_recognition_alone_has_no_body(tmp_path: Path) -> None:
+def test_speech_recognition_alone_is_the_computer_without_a_voice(
+    tmp_path: Path,
+) -> None:
     config = load_config(write(tmp_path, smallest(asr=ASR)))
 
     assert config.asr is not None
     assert config.asr.module.type == "deepgram-v2"
-    assert config.body is None
+    assert isinstance(config.body, ComputerConfig)
+    assert config.body.tts_engine is None
+    assert config.body.app.asr_engine is config.asr
+
+
+def test_noise_suppression_needs_no_voice(tmp_path: Path) -> None:
+    document = smallest(
+        asr=ASR, audio_processing={"noise_suppression": {"enabled": True, "level": 2}}
+    )
+
+    body = load_config(write(tmp_path, document)).body
+
+    assert isinstance(body, ComputerConfig)
+    assert body.tts_engine is None
+    assert body.processing_on
+    assert not body.echo_cancellation_on
 
 
 def test_a_voice_gives_the_computer_body(tmp_path: Path) -> None:
@@ -174,6 +194,7 @@ def test_a_voice_gives_the_computer_body(tmp_path: Path) -> None:
 
     body = config.body
     assert isinstance(body, ComputerConfig)
+    assert body.tts_engine is not None
     assert body.tts_engine.module["type"] == "phonon"
     assert body.app.wica is config.wica
     assert body.app.asr_engine is config.asr
@@ -201,7 +222,7 @@ def test_a_misspelt_audio_processing_field_is_refused(tmp_path: Path) -> None:
         load_config(write(tmp_path, document))
 
 
-def test_a_voice_without_speech_recognition_still_gives_the_computer_body(
+def test_a_voice_without_speech_recognition_is_the_spoken_computer(
     tmp_path: Path,
 ) -> None:
     config = load_config(write(tmp_path, smallest(tts=TTS)))

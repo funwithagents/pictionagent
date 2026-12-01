@@ -31,16 +31,16 @@ from wica.config import ConfigError, WicaConfig, resolve_system_prompt
 from wica.contrib.gradio import ReactionLog, TranscriptLog
 from wica_interaction.asr_bridge import AsrBridge
 from wica_interaction.computer.config import ComputerConfig
+from wica_interaction.computer.embodiment import TextVoice
 from wica_interaction.embodiment import Deliver, Embodiment, EmbodimentView, Input
 from wica_interaction.reachy.config import ReachyConfig
 from wica_interaction.system import asr_config_for
 
-from pictionagent import text_voice
 from pictionagent import world as w
 from pictionagent.board import GameBoard, RoundView
 from pictionagent.capabilities import Body, Capabilities, capabilities
 from pictionagent.commands import Generate, build_commands
-from pictionagent.config import GameConfig, PictionagentConfig
+from pictionagent.config import GameConfig, PictionagentConfig, voiceless_computer
 from pictionagent.conversation import mask_secret, with_body_labels
 from pictionagent.drawer import Drawer
 from pictionagent.drawing_generator import generate_points
@@ -90,12 +90,13 @@ def build_asr_engine(
     return ASREngine(asr_config_for(config, audio_source), audio_source=audio_source)
 
 
-def _kind(config: BodyConfig | None) -> Body:
-    if isinstance(config, ReachyConfig):
-        return "reachy"
-    if isinstance(config, ComputerConfig):
-        return "computer"
-    return "none"
+def _kind(config: BodyConfig) -> Body:
+    return "reachy" if isinstance(config, ReachyConfig) else "computer"
+
+
+def _voiced(config: BodyConfig) -> bool:
+    """Whether the body has a voice by its config: the robot always, the computer with `tts`."""
+    return isinstance(config, ReachyConfig) or config.tts_engine is not None
 
 
 # --- What the page reads -------------------------------------------------------------------------
@@ -156,18 +157,17 @@ class GameController:
         )
         self._loop_thread.start()
 
-        # 2. The body, entered on the loop; any failure is "no body".
-        kind = _kind(config.body)
-        self.body: Embodiment | None = None
-        if config.body is not None:
-            body = body_factory(config.body)
-            try:
-                self._run(body.enter(), timeout=None)
-            except Exception as exc:  # noqa: BLE001 - a body that cannot enter is a banner line
-                self.missing.append(f"{body.display_name}: {exc}")
-            else:
-                self.body = body
-                self.missing.extend(body.missing)
+        # 2. The body, entered on the loop: the robot, or the computer, spoken or not. A robot that
+        # cannot be entered leaves the computer, without a voice, so the game is still played by
+        # typing; only a computer that cannot be entered leaves no body at all.
+        body_config: BodyConfig = config.body or voiceless_computer(
+            config.wica, config.asr
+        )
+        self.body: Embodiment | None = self._enter(body_factory, body_config)
+        if self.body is None and isinstance(body_config, ReachyConfig):
+            body_config = voiceless_computer(config.wica, config.asr)
+            self.body = self._enter(body_factory, body_config)
+        kind = _kind(body_config)
 
         # 3. The ASR engine, before the persona: building it is where speech input can fail.
         self._engine: AsrEngineLike | None = None
@@ -180,7 +180,10 @@ class GameController:
 
         # 4. What came up.
         self.capabilities: Capabilities = capabilities(
-            self.body, kind=kind, speech_ready=self._engine is not None
+            self.body,
+            kind=kind,
+            voiced=_voiced(body_config),
+            speech_ready=self._engine is not None,
         )
 
         # 5-6. The persona, then the agent.
@@ -238,7 +241,10 @@ class GameController:
 
             # 11. Wiring: the output, the game's Commands, the body's Commands.
             voice = self.body.voice if self.body is not None else None
-            self.wica.set_output_command(voice if voice is not None else text_voice.say)
+            # With no body at all, WICA Interaction's text-only voice: the host still writes `<say>`.
+            self.wica.set_output_command(
+                voice if voice is not None else TextVoice().say
+            )
             for command in build_commands(self.world, self.drawer, generate=generate):  # type: ignore[arg-type]
                 self.wica.register_command(command)
             if self.body is not None:
@@ -271,6 +277,20 @@ class GameController:
 
     # --- Build helpers ----------------------------------------------------------------------------
 
+    def _enter(
+        self, body_factory: BodyFactory, config: BodyConfig
+    ) -> Embodiment | None:
+        """The body for *config*, entered on the loop; ``None``, with the reason in ``missing``,
+        when it cannot be."""
+        body = body_factory(config)
+        try:
+            self._run(body.enter(), timeout=None)
+        except Exception as exc:  # noqa: BLE001 - a body that cannot enter is a banner line
+            self.missing.append(f"{body.display_name}: {exc}")
+            return None
+        self.missing.extend(body.missing)
+        return body
+
     def _run(self, coro: Coroutine[Any, Any, Any], *, timeout: float | None) -> Any:
         return asyncio.run_coroutine_threadsafe(coro, self._loop).result(timeout)
 
@@ -281,7 +301,13 @@ class GameController:
             character,
             self.capabilities,
             grace_seconds=self._game.grace_seconds,
-            body_addendum=self.body.prompt_addendum if self.body is not None else "",
+            # The robot's addendum only: the computer's says how its replies reach the person,
+            # which the speaking and hearing fragments own (specs/persona.md).
+            body_addendum=(
+                self.body.prompt_addendum
+                if self.body is not None and self.capabilities.body == "reachy"
+                else ""
+            ),
         )
         return replace(
             config,

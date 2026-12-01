@@ -1,10 +1,8 @@
 ---
 code:
   - src/pictionagent/controller.py
-  - src/pictionagent/text_voice.py
 tests:
   - tests/test_controller.py
-  - tests/test_text_voice.py
   - tests/host.py
 ---
 
@@ -16,7 +14,7 @@ tests:
 
 How a config becomes a running game and how it is taken down again. A **session** is one run of the agent with its body, its speech input and its game, on an event loop of its own. There is one session per process: the app loads its config, builds the session, serves the page, and tears the session down when the process stops.
 
-`controller.py` holds the `GameController`: the one object that owns a session and the only thing the page talks to. It contains no Gradio. `text_voice.py` is the voice used when no body speaks.
+`controller.py` holds the `GameController`: the one object that owns a session and the only thing the page talks to. It contains no Gradio.
 
 This is Pictionagent's own lifecycle. It is written against WICA Interaction's `Embodiment` protocol and uses its embodiments and its ASR bridge, but none of its lifecycle code.
 
@@ -54,8 +52,8 @@ Three rules shape it:
 The constructor works in this order. Each step that can fail on a missing key, extra or device is caught into the controller's `missing` lines; the build never raises for those.
 
 1. **The loop.** A fresh event loop on a daemon thread. WICA gives no access to a loop it creates, so the controller owns one and hands it to WICA: the body's coroutines, the ASR engine and the agent must share it.
-2. **The body.** From `config.body`: a `ReachyEmbodiment`, a `ComputerEmbodiment`, or none. It is entered on the loop. If entering raises, the body is dropped, the reason goes to `missing`, and the session goes on without it. After a successful enter, the body's own `missing` lines are added.
-3. **The ASR engine**, when the config has an `asr` section. It reads the body's `mic`, or opens the default device itself when there is no body or the body supplies none. Constructing it is where speech input can fail, so it comes before the persona.
+2. **The body.** From `config.body`: a `ReachyEmbodiment`, or a `ComputerEmbodiment`, with or without a voice. It is entered on the loop. If the robot cannot be entered, the reason goes to `missing` and the computer is entered instead, without a voice, so the game stays playable by typing. Only if the computer itself cannot be entered does the session go on with no body. After a successful enter, the body's own `missing` lines are added.
+3. **The ASR engine**, when the config has an `asr` section. It reads the body's `mic`, or opens the default device itself when the body supplies none (the computer without audio processing). Constructing it is where speech input can fail, so it comes before the persona.
 4. **Capabilities**, from what came up so far ([capabilities.md](capabilities.md)).
 5. **The persona**, assembled from the host's character file, the capabilities, the grace duration and the body's addendum ([persona.md](persona.md)), and set on the WICA config as an inline system prompt.
 6. **The agent**: `Wica.init(config, loop=loop)`. A missing key, an unreadable character file or a missing provider extra goes to `missing` and leaves the session without an agent.
@@ -69,7 +67,7 @@ The constructor works in this order. Each step that can fail on a missing key, e
 
 Onto the agent, before it starts:
 
-- **The output.** The body's `voice`, or the text voice when there is no body. Setting it teaches the model the `<say>` tag.
+- **The output.** The body's `voice`: the robot's, the computer's spoken one, or, on a computer with no `tts` section, its text-only `say`. With no body at all, WICA Interaction's `TextVoice.say`. Setting it teaches the model the `<say>` tag.
 - **The game's Commands**, from `build_commands(world, drawer, generate=...)` ([commands.md](commands.md)). `generate` is `generate_points` bound to the token read from the variable the config names and to `n_points`.
 - **The body's Commands**, whatever `commands()` returns.
 
@@ -88,16 +86,9 @@ Nothing is started without an agent: there is nothing to deliver to.
 
 `submit_utterance(text)` is the typed path: it strips the text, ignores an empty line, and writes `player_utterance`. The ASR bridge's closed segments write the same entry, including an empty one. Both are dropped while the agent is not running.
 
-### The text voice
+### Without a voice
 
-With no body, the output Command is `text_voice.say`:
-
-```python
-async def say(text: OutputStream) -> str:
-    """Your words: shown to the players on the screen."""
-```
-
-It reads the stream to its end and returns `"OK"`, or the same "nothing to say" reply the spoken voices give for an empty tag. It makes no sound and holds no state. The host's words reach the page the way spoken words do: through the agent's record of the output Command, which the transcript shows ([page.md](page.md)).
+On the computer with no `tts` section, the output Command is WICA Interaction's text-only `say`: it reads the tag to its end and returns `"OK"`, or an error for an empty tag, makes no sound and holds no state. The host's words reach the page the way spoken words do: through the agent's record of the output Command, which the transcript shows ([page.md](page.md)).
 
 So the model always speaks through `<say>`, in every setup, and its text outside the tag is always private.
 
@@ -120,7 +111,7 @@ The ASR engine is constructed before the agent, with no reference to it; only th
 | What failed | The session |
 |---|---|
 | The config file | `GameController.degraded(message)`: no session at all; the page opens with the message |
-| The body | Runs in text: the text voice, typing, no body Commands |
+| The robot | Runs on the computer, without a voice: typing, no robot Commands |
 | The ASR engine | Runs without speech: typing only |
 | The voice inside the body | Runs; each line is answered with the voice's error; the players read the lines on the page |
 | The agent | Opens with no game: the page shows the banner and the canvas, and nothing answers |

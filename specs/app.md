@@ -1,8 +1,8 @@
 ---
 code:
   - src/pictionagent/app.py
-  - config.text.example.json
   - config.computer.example.json
+  - config.computer-voice.example.json
   - config.reachy.example.json
 tests:
   - tests/test_app.py
@@ -49,12 +49,12 @@ Everything narrower (a key unset, an extra not installed, a robot that cannot be
 
 ### The example configs
 
-Three templates at the repository root, one per setup, safe to commit because they name keys by environment variable:
+Three templates at the repository root, one per setup — two on the computer, one on the robot — safe to commit because they name keys by environment variable:
 
 | File | Sections | The game it gives |
 |---|---|---|
-| `config.text.example.json` | `wica`, `game` | Typed guesses, the host's lines on the page |
-| `config.computer.example.json` | plus `asr`, `tts`, `audio_processing` | Spoken guesses, a spoken host, through the computer |
+| `config.computer.example.json` | `wica`, `game` | The computer, typed: typed guesses, the host's lines on the page |
+| `config.computer-voice.example.json` | plus `asr`, `tts`, `audio_processing` | The computer, spoken: spoken guesses, a spoken host |
 | `config.reachy.example.json` | plus `asr`, `reachy` | The host in a Reachy Mini |
 
 A user copies one to a git-ignored `*.local.json` and adapts it. Each names `prompts/host.md`, the default character ([persona.md](persona.md)), relative to its own location.

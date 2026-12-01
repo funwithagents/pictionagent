@@ -118,7 +118,7 @@ Drawn only when the capability is there ([capabilities.md](capabilities.md)):
 | Panel | When | Shows |
 |---|---|---|
 | Speech | `hears_speech` | The recogniser's status, the mic's health, the partial text of what is being said |
-| Body | `body` is not `none` | The body's view: its camera frame when it has one, and its status line |
+| Body | `body` is `reachy` | The robot's view: its camera frame and its status line. The computer shows nothing of its own in v1: no camera without hand signs |
 
 ### The debug panels
 

@@ -18,36 +18,5 @@
     ],
     "grace_seconds": 10,
     "hf_token_env": "WICA_HF_TOKEN"
-  },
-  "asr": {
-    "engine": {
-      "module": {
-        "type": "mlx-audio",
-        "model": "mlx-community/parakeet-tdt-0.6b-v3",
-        "interim_interval_s": 0.5
-      },
-      "vad": {
-        "type": "silero",
-        "min_silence_duration_ms": 300
-      }
-    }
-  },
-  "tts": {
-    "engine": {
-      "module": {
-        "type": "phonon",
-        "voice": "Micah"
-      }
-    }
-  },
-  "audio_processing": {
-    "echo_cancellation": {
-      "enabled": true,
-      "stream_delay_ms": 50
-    },
-    "noise_suppression": {
-      "enabled": false,
-      "level": 2
-    }
   }
 }

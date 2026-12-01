@@ -29,24 +29,24 @@ class Capabilities:
 
 
 def capabilities(
-    body: Embodiment | None, *, kind: Body, speech_ready: bool
+    body: Embodiment | None, *, kind: Body, voiced: bool, speech_ready: bool
 ) -> Capabilities:
     """The session's capabilities.
 
-    *body* is the entered embodiment, or ``None`` when there is none or entering it failed; *kind*
-    is the body the config asked for; *speech_ready* says whether the speech-recognition engine was
-    built. A body that failed to enter counts as none, whatever was asked. ``acts`` and
-    ``perceives`` are read from what the entered body returns, never assumed from its kind: a robot
-    with no face detector perceives nothing.
+    *body* is the entered embodiment, or ``None`` when not even the computer could be entered;
+    *kind* is which body it is; *voiced* whether it has a voice by its config (the robot always, the
+    computer only with a `tts` section); *speech_ready* whether the speech-recognition engine was
+    built. ``acts`` and ``perceives`` are read from what the entered body returns, never assumed
+    from its kind: a robot with no face detector perceives nothing.
 
-    ``speaks_aloud`` is true whenever a body is entered: both embodiments keep their voice wired
-    when its engine failed to build, answering each line with the error (specs/capabilities.md).
+    ``speaks_aloud`` follows the config, not the voice's health: both embodiments keep a voice
+    wired when its engine failed to build, answering each line with the error.
     """
     if body is None:
         return Capabilities(body="none", hears_speech=speech_ready)
     return Capabilities(
         body=kind,
-        speaks_aloud=True,
+        speaks_aloud=voiced,
         hears_speech=speech_ready,
         acts=bool(body.commands()),
         perceives=bool(body.inputs()),

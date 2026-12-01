@@ -5,12 +5,12 @@ code:
   - tests-e2e/player.py
   - tests-e2e/room.py
   - tests-e2e/scenarios.py
-  - tests-e2e/configs/text.json
-  - tests-e2e/configs/computer.json
+  - tests-e2e/configs/computer-typed.json
+  - tests-e2e/configs/computer-spoken.json
   - tests-e2e/configs/reachy.json
 tests:
-  - tests-e2e/test_text.py
-  - tests-e2e/test_computer.py
+  - tests-e2e/test_computer_typed.py
+  - tests-e2e/test_computer_spoken.py
   - tests-e2e/test_reachy.py
   - tests-e2e/test_drawing_live.py
 ---
@@ -38,11 +38,11 @@ The rounds are written once and played on each setup a config can produce:
 
 | Setup | Config | The player's line reaches the host by | Needs |
 |---|---|---|---|
-| **Text** | `wica`, `game` | `submit_utterance`, as the page's text box does | The LLM key |
-| **Computer** | plus `asr`, `tts`, `audio_processing` | Speech, through a virtual audio cable into the mic | The LLM and speech-recognition keys, the cable |
+| **Computer, typed** | `wica`, `game` | `submit_utterance`, as the page's text box does | The LLM key |
+| **Computer, spoken** | plus `asr`, `tts`, `audio_processing` | Speech, through a virtual audio cable into the mic | The LLM and speech-recognition keys, the cable |
 | **Reachy** | plus `asr`, `reachy` | Speech, through the cable into the simulated robot's mic | The same, plus the MuJoCo simulator |
 
-The text setup has no device and one key, so it runs anywhere. The other two follow WICA Interaction's own end-to-end tier, on the same machine setup. On macOS the robot's simulator runs with its viewer (`REACHY_MINI_E2E_SIM_VIEWER=1`, an unlocked GUI session): a headless sim renders no camera there, so the robot could not see the player. Its rounds are marked `requires("camera", "props:face")` and skip, saying which, without them.
+The typed setup has no device and one key, so it runs anywhere. The other two follow WICA Interaction's own end-to-end tier, on the same machine setup. On macOS the robot's simulator runs with its viewer (`REACHY_MINI_E2E_SIM_VIEWER=1`, an unlocked GUI session): a headless sim renders no camera there, so the robot could not see the player. Its rounds are marked `requires("camera", "props:face")` and skip, saying which, without them.
 
 ### The providers
 
@@ -62,7 +62,7 @@ The `game` section is set for testing, with no test-only prompt:
 | Field | Value | Why |
 |---|---|---|
 | `categories` | `["Animals"]` | The host cannot spend turns on the choice, and the items are common words that speech recognition hears well |
-| `segment_delay_ms` | 500 ms for the text setup, 1250 ms for the spoken ones: the 24-segment drawing lasts 12 s or 30 s | A guess and the host's reaction must fit inside the drawing; a spoken one also needs its speech and its recognition |
+| `segment_delay_ms` | 500 ms for the typed setup, 1250 ms for the spoken ones: the 24-segment drawing lasts 12 s or 30 s | A guess and the host's reaction must fit inside the drawing; a spoken one also needs its speech and its recognition |
 | `grace_seconds` | `3` | The time-out round should not wait ten seconds |
 
 ### The drawing
@@ -74,7 +74,7 @@ The `game` section is set for testing, with no test-only prompt:
 
 `tests-e2e/player.py` is a scripted player, one per setup behind the same interface:
 
-- **`say(text)`** sends one line: typed in the text setup, spoken into the cable in the other two, returning when the line has been delivered or played.
+- **`say(text)`** sends one line: typed in the typed setup, spoken into the cable in the other two, returning when the line has been delivered or played.
 - **`secret()`** reads the secret item from the controller's World. The player is not trying to guess: it knows the answer, and says a right or a wrong guess at the moment the scenario chooses. The tier tests the game, not guessing.
 
 Lines are full sentences ("I think it is a giraffe"), since short utterances are recognised poorly.
@@ -141,9 +141,9 @@ tests-e2e/
   player.py          the scripted player, typed and spoken
   room.py            the player's voice and the echo, on the cable
   scenarios.py       the three rounds, written once
-  configs/           text.json, computer.json, reachy.json
-  test_text.py       the rounds on the text setup
-  test_computer.py   the rounds on the computer
+  configs/           computer-typed.json, computer-spoken.json, reachy.json
+  test_computer_typed.py    the rounds on the computer, typed
+  test_computer_spoken.py   the rounds on the computer, spoken
   test_reachy.py     the rounds on the simulated robot
   test_drawing_live.py   the real generator, once
 ```
@@ -155,6 +155,6 @@ Each setup's fixture builds a real `GameController` from its config with only th
 ## Open questions
 
 - **The secret, heard.** In the spoken setups the winning guess passes through a synthetic voice and speech recognition. An unusual animal may be misheard, and the host may then rightly refuse the guess. The player repeats the guess up to three times; if that proves flaky, the config's category list becomes a short list of unmistakable words.
-- **Where it runs.** No continuous integration is set up. The text setup is cheap enough for every push; the spoken ones cost two paid services per run and need the cable and the simulator.
+- **Where it runs.** No continuous integration is set up. The typed setup is cheap enough for every push; the spoken ones cost two paid services per run and need the cable and the simulator.
 - **A browser test of the page.** The page's render functions are covered in the fast tier and its wiring is thin; driving it in a real browser is not planned.
 - **A real drawing in a round.** One scenario with the real generator would cover the path from the token to the canvas inside a live round. Left out for speed and stability; the live generator test covers the generator alone.

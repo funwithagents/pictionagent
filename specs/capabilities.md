@@ -20,7 +20,7 @@ It exists so that the game stays one game. The World, the Commands and the drawi
 ### The record
 
 ```python
-Body = Literal["none", "computer", "reachy"]
+Body = Literal["computer", "reachy", "none"]
 
 
 @dataclass(frozen=True)
@@ -34,8 +34,8 @@ class Capabilities:
 
 | Field | True when | Consumed by |
 |---|---|---|
-| `body` | Which body was entered: `reachy`, `computer`, or `none` | The persona's body fragment; the page's body panel |
-| `speaks_aloud` | A body was entered: its voice is the output | The persona's speaking fragment |
+| `body` | Which body was entered: `reachy` or `computer`; `none` only when not even the computer could be entered | The persona's body fragment; the page's body panel |
+| `speaks_aloud` | The entered body has a voice: always on the robot, on the computer only with a `tts` section | The persona's speaking fragment |
 | `hears_speech` | The ASR engine was built | The persona's hearing fragment; the page's speech panel |
 | `acts` | The body returned at least one Command | The persona's body fragment |
 | `perceives` | The body returned at least one input | The persona's body fragment |
@@ -43,12 +43,13 @@ class Capabilities:
 ### Computed from what started, not from what was asked
 
 ```python
-def capabilities(body: Embodiment | None, *, kind: Body, speech_ready: bool) -> Capabilities
+def capabilities(body: Embodiment | None, *, kind: Body, voiced: bool, speech_ready: bool) -> Capabilities
 ```
 
 The record is computed **after** the body has been entered and the ASR engine built, from what actually came up:
 
-- A `reachy` section whose robot cannot be reached gives `body = "none"`: the host is told it writes its lines, the page draws no body panel, and the game is playable by typing. The reason is on the page's banner.
+- A `reachy` section whose robot cannot be reached gives the computer instead, without a voice ([session.md](session.md), "Build"): `body = "computer"`, `speaks_aloud = False`. The host is told it writes its lines, and the game is playable by typing. The reason is on the page's banner.
+- `voiced` is whether the entered body has a voice by its config: the robot always, the computer only with a `tts` section. Without one, WICA Interaction's computer has a text-only `say` and nothing is spoken, so `speaks_aloud` is false.
 - An `asr` section whose engine cannot be built gives `hears_speech = False`.
 - `acts` and `perceives` are read from the entered body's `commands()` and `inputs()`, not assumed from its kind: a robot with no face detector configured perceives nothing, and its fragment must not describe players it cannot see.
 
@@ -56,7 +57,7 @@ So the persona never describes a sense or a body the session does not have, what
 
 ### What it deliberately does not say
 
-- **Whether the voice works.** Both of WICA Interaction's embodiments keep their voice wired when its engine failed to build, and the voice then answers each line with the error. `speaks_aloud` is therefore true whenever a body is entered. The players still read the host's lines on the page, and the banner says the voice is down.
+- **Whether the voice works.** Both of WICA Interaction's embodiments keep their voice wired when its engine failed to build, and the voice then answers each line with the error. `speaks_aloud` therefore follows the config, not the voice's health. The players still read the host's lines on the page, and the banner says the voice is down.
 - **Anything about the game.** There is no "can draw" or "can score" here; the game's features are not optional.
 
 ## Open questions

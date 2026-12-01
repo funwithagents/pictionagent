@@ -6,8 +6,8 @@ The same game runs in three setups, chosen by which sections the config file has
 
 | Setup | What it is | Example config |
 |---|---|---|
-| **Text** | Type your guesses; read the host's lines on the page | `config.text.example.json` |
-| **Computer** | Speak your guesses; the host talks back through the speakers | `config.computer.example.json` |
+| **Computer, typed** | Type your guesses; read the host's lines on the page | `config.computer.example.json` |
+| **Computer, spoken** | Speak your guesses; the host talks back through the speakers | `config.computer-voice.example.json` |
 | **Reachy Mini** | The host is a Reachy Mini robot (or its simulator): it talks, moves and sees you | `config.reachy.example.json` |
 
 It is built on [WICA](https://github.com/funwithagents/wica-framework), and on [WICA Interaction](https://github.com/funwithagents/wica-interaction) for the voices, the microphone and the robot.
@@ -25,7 +25,7 @@ The dev group installs everything the example configs use. To install only what 
 Copy an example to a git-ignored `*.local.json` next to it and adapt it:
 
 ```
-cp config.text.example.json config.text.local.json
+cp config.computer.example.json config.computer.local.json
 ```
 
 Keys are never written in the file: each section names the environment variable holding its key. The examples need one, `WICA_HF_TOKEN`, a Hugging Face token used both by the host's model and to generate the drawings.
@@ -35,7 +35,7 @@ The host's character is `prompts/host.md`: edit it, or point `wica.agent.system_
 ## Play
 
 ```
-uv run pictionagent --config config.text.local.json
+uv run pictionagent --config config.computer.local.json
 ```
 
 Open the address it prints. Say hello in the text box (or out loud) and follow the host.

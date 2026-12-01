@@ -146,8 +146,10 @@ class GameConfig:
 
 @dataclass(frozen=True)
 class PictionagentConfig:
-    """What a session is built from. ``asr`` is ``None`` without speech recognition; ``body`` is
-    ``None`` with no body, else WICA Interaction's config object for the embodiment to build."""
+    """What a session is built from. ``asr`` is ``None`` without speech recognition. ``body`` is
+    WICA Interaction's config object for the embodiment to build: the loader always sets it (the
+    robot, or the computer with or without a voice); ``None``, for a config built in code, means
+    the computer without a voice."""
 
     wica: WicaConfig
     game: GameConfig = field(default_factory=GameConfig)
@@ -170,10 +172,9 @@ def config_problems(data: Mapping[str, Any]) -> list[str]:
         problems.append(
             "'reachy' and 'audio_processing' cannot both be set: the robot cancels its own echo"
         )
-    if "audio_processing" in on and not {"tts", "asr"} <= on:
+    if "audio_processing" in on and "asr" not in on:
         problems.append(
-            "'audio_processing' needs both 'tts' and 'asr': it sits between the computer's "
-            "voice and the microphone the recogniser reads"
+            "'audio_processing' needs 'asr': it cleans the microphone the recogniser reads"
         )
     return problems
 
@@ -220,6 +221,27 @@ def load_config(path: str) -> PictionagentConfig:
     )
 
 
+def _app(wica: WicaConfig, asr: ASREngineConfig | None) -> AppConfig:
+    """WICA Interaction's shared sections. Its speech-recognition field is required: without an
+    `asr` section it gets ``ASREngineConfig()``, every field at its default, which nothing reads —
+    of both embodiments only the computer's audio processing does, and the rules across sections
+    allow it only together with `asr`."""
+    return AppConfig(
+        wica=wica, asr_engine=asr if asr is not None else ASREngineConfig()
+    )
+
+
+def voiceless_computer(wica: WicaConfig, asr: ASREngineConfig | None) -> ComputerConfig:
+    """The computer with no voice and no processing: the body of a config with neither `reachy`
+    nor `tts`, and the one a session falls back to when the robot cannot be entered."""
+    return ComputerConfig(
+        app=_app(wica, asr),
+        tts_engine=None,
+        audio_processing=_audio_processing_config(None, path=""),
+        camera=CameraConfig(),
+    )
+
+
 def _body(
     data: Mapping[str, Any],
     *,
@@ -227,14 +249,10 @@ def _body(
     asr: ASREngineConfig | None,
     path: str,
     base_dir: str,
-) -> ComputerConfig | ReachyConfig | None:
-    """The body the sections describe: `reachy` gives the robot, else `tts` the computer, else none.
-
-    WICA Interaction's config objects hold its shared sections as an ``AppConfig`` whose
-    speech-recognition field is required. Without an `asr` section it gets ``ASREngineConfig()``,
-    every field at its default: the embodiments never read it, except the computer's echo
-    canceller, which the rules across sections only allow together with `asr`."""
-    app = AppConfig(wica=wica, asr_engine=asr if asr is not None else ASREngineConfig())
+) -> ComputerConfig | ReachyConfig:
+    """The body the sections describe: `reachy` gives the robot; otherwise the computer, with the
+    `tts` section as its voice, or none."""
+    app = _app(wica, asr)
     reachy = data.get("reachy")
     if reachy is not None:
         if not isinstance(reachy, dict):
@@ -243,15 +261,17 @@ def _body(
         return ReachyConfig(
             app=app, reachy=ReachyMiniConfig.from_dict(reachy, base_dir=base_dir)
         )
-    if data.get("tts") is not None:
-        return ComputerConfig(
-            app=app,
-            tts_engine=TTSEngineConfig.from_dict(
+    return ComputerConfig(
+        app=app,
+        tts_engine=(
+            TTSEngineConfig.from_dict(
                 engine_block(data["tts"], name="tts", path=path), base_dir=base_dir
-            ),
-            audio_processing=_audio_processing_config(
-                data.get("audio_processing"), path=path
-            ),
-            camera=CameraConfig(),
-        )
-    return None
+            )
+            if data.get("tts") is not None
+            else None
+        ),
+        audio_processing=_audio_processing_config(
+            data.get("audio_processing"), path=path
+        ),
+        camera=CameraConfig(),
+    )

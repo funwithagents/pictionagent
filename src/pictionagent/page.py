@@ -215,7 +215,8 @@ def build_page(controller: GameController) -> gr.Blocks:
 
         body_image: gr.Image | None = None
         body_status: gr.Markdown | None = None
-        if caps.body != "none":
+        # The robot's view; the computer shows nothing of its own in v1 (no camera without hand signs).
+        if caps.body == "reachy":
             with gr.Row(equal_height=False):
                 body_image = gr.Image(
                     type="numpy",

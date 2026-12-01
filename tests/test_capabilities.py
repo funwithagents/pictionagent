@@ -28,9 +28,13 @@ USERS = FakeInput(
 )
 
 
-def test_no_body_is_read_and_does_nothing_of_its_own() -> None:
-    assert capabilities(None, kind="none", speech_ready=False) == Capabilities(
-        body="none",
+def test_the_computer_without_a_voice_writes() -> None:
+    caps = capabilities(
+        FakeEmbodiment(speaks=False), kind="computer", voiced=False, speech_ready=False
+    )
+
+    assert caps == Capabilities(
+        body="computer",
         speaks_aloud=False,
         hears_speech=False,
         acts=False,
@@ -38,16 +42,10 @@ def test_no_body_is_read_and_does_nothing_of_its_own() -> None:
     )
 
 
-def test_a_body_that_failed_to_enter_counts_as_none() -> None:
-    caps = capabilities(None, kind="reachy", speech_ready=True)
-
-    assert caps.body == "none"
-    assert not caps.speaks_aloud
-    assert caps.hears_speech
-
-
-def test_an_entered_body_speaks_aloud_with_its_kind() -> None:
-    caps = capabilities(FakeEmbodiment(), kind="computer", speech_ready=False)
+def test_the_computer_with_a_voice_speaks_aloud() -> None:
+    caps = capabilities(
+        FakeEmbodiment(), kind="computer", voiced=True, speech_ready=False
+    )
 
     assert caps.body == "computer"
     assert caps.speaks_aloud
@@ -55,12 +53,18 @@ def test_an_entered_body_speaks_aloud_with_its_kind() -> None:
     assert not caps.perceives
 
 
+def test_no_body_at_all_is_read_and_does_nothing_of_its_own() -> None:
+    caps = capabilities(None, kind="computer", voiced=True, speech_ready=True)
+
+    assert caps == Capabilities(body="none", hears_speech=True)
+
+
 def test_acting_and_perceiving_follow_what_the_body_returns() -> None:
     acting = capabilities(
-        FakeEmbodiment(commands=[wave]), kind="reachy", speech_ready=True
+        FakeEmbodiment(commands=[wave]), kind="reachy", voiced=True, speech_ready=True
     )
     perceiving = capabilities(
-        FakeEmbodiment(inputs=[USERS]), kind="reachy", speech_ready=True
+        FakeEmbodiment(inputs=[USERS]), kind="reachy", voiced=True, speech_ready=True
     )
 
     assert (acting.acts, acting.perceives) == (True, False)
@@ -69,5 +73,9 @@ def test_acting_and_perceiving_follow_what_the_body_returns() -> None:
 
 def test_hearing_follows_the_engine_whatever_the_body() -> None:
     for body in (None, FakeEmbodiment()):
-        assert capabilities(body, kind="computer", speech_ready=True).hears_speech
-        assert not capabilities(body, kind="computer", speech_ready=False).hears_speech
+        assert capabilities(
+            body, kind="computer", voiced=False, speech_ready=True
+        ).hears_speech
+        assert not capabilities(
+            body, kind="computer", voiced=False, speech_ready=False
+        ).hears_speech

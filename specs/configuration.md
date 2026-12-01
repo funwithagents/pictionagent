@@ -26,7 +26,7 @@ The file is a JSON object with one key per section. Each section holds exactly t
 | `wica` | yes | WICA | The agent: provider, model, key variable, and `agent.system_prompt_file`, the host's character ([persona.md](persona.md)) |
 | `game` | yes | Pictionagent | The game's settings (below) |
 | `asr` | no | `asr-engine` | Speech recognition, as an `engine` block: the module, the mic, segmentation |
-| `tts` | no | `tts-engine` | The computer's voice, as an `engine` block |
+| `tts` | no | `tts-engine` | The computer's voice, as an `engine` block; without it the computer writes the host's lines on the page |
 | `audio_processing` | no | WICA Interaction | Echo cancellation and noise suppression on the computer's mic |
 | `reachy` | no | `reachy-mini-bridge` | The robot: backend, its voice, its face detection |
 
@@ -54,7 +54,7 @@ The smallest valid file, which plays the game by typing:
 |---|---|
 | `reachy` excludes `tts` | The robot speaks with its own voice, configured in its section. Two voices would mean two bodies. |
 | `reachy` excludes `audio_processing` | The robot cancels its own echo in hardware. |
-| `audio_processing` needs `tts` and `asr` | The processing sits between the computer's voice and the mic the recogniser reads. |
+| `audio_processing` needs `asr` | It cleans the mic the recogniser reads. Echo cancellation also needs a voice to cancel: without `tts`, WICA Interaction turns it off by itself, and noise suppression still runs. |
 
 A file breaking one is refused by the loader, with a message naming the rule.
 
@@ -81,14 +81,14 @@ def load_config(path: str) -> PictionagentConfig
 class PictionagentConfig:
     wica: WicaConfig
     game: GameConfig
+    body: ComputerConfig | ReachyConfig
     asr: ASREngineConfig | None = None
-    body: ComputerConfig | ReachyConfig | None = None
 ```
 
 - The order is: read and parse the file, unknown section, missing required section, the rules across sections, then each section through its owner's `from_dict`.
 - **One error type.** Everything that can be wrong with a file raises `ValueError`, with the owner's message unchanged for a field-level problem, so the entry point has one thing to catch ([app.md](app.md), "Degraded start").
 - **Relative paths resolve against the config file's directory**: the character file, a voice file.
-- **`body`** is the one field derived across sections: `reachy` present gives a `ReachyConfig`, else `tts` present gives a `ComputerConfig` (with `audio_processing` when present, all features off when absent), else `None`. These are WICA Interaction's own config classes, which its two embodiments take. The loader fills them itself and does not call WICA Interaction's own loaders, which require speech recognition and accept a different set of sections. It reuses their helpers for reading the file and for the `engine` blocks, and its parser of the `audio_processing` section, which is private to WICA Interaction: a rename there breaks this loader's tests, not a running game.
+- **`body`** is the one field derived across sections, and is never `None`: `reachy` present gives a `ReachyConfig`, otherwise a `ComputerConfig`, its voice the `tts` section or none, with `audio_processing` when present (all features off when absent). These are WICA Interaction's own config classes, which its two embodiments take. The loader fills them itself and does not call WICA Interaction's own loaders, which require speech recognition and accept a different set of sections. It reuses their helpers for reading the file and for the `engine` blocks, and its parser of the `audio_processing` section, which is private to WICA Interaction: a rename there breaks this loader's tests, not a running game.
 - **The body without speech recognition.** WICA Interaction's config objects hold its shared sections as an `AppConfig` whose speech-recognition field is required. Without an `asr` section the loader fills it with `ASREngineConfig()`, every field at its default. Nothing reads it: of both embodiments, only the computer's echo canceller does, and the rules across sections allow it only together with `asr`. So a voice or a robot with typed guesses is a valid setup.
 - **Nothing is resolved here.** No environment variable and no prompt file is read, so a file loads with keys unset. Resolution happens when the session is built.
 
@@ -100,6 +100,5 @@ The drawing token is the one exception to "the session opens anyway" worth knowi
 
 ## Open questions
 
-- **Noise suppression without a voice.** `audio_processing` needs `tts` only because the computer's embodiment, which owns the processing, cannot be built without a voice. To revisit with WICA Interaction.
 - **Hand signs.** A `vision` section is refused in v1. Adding it means one more optional section and one more capability.
 - **Editing the config on the page.** A Setup tab that checks the file, asks for missing keys and installs missing extras is deferred; the `game` section would then need a description of its fields for that tab.

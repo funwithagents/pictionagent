@@ -6,7 +6,7 @@
 
 A **draw-and-guess game hosted by an AI agent**. The players pick a category; the agent secretly picks an item in it, draws it stroke by stroke, judges the guesses, and runs the rounds from start to finish.
 
-It is one app, `pictionagent`, built on the **WICA** agentic framework. What the host can do in a given run — speak aloud, hear the players, move a robot's head — is not chosen by a command or a build: it follows from **which sections the config has**. With the minimum config the game is played by typing, the host's lines read on the page. Add a section and the matching capability turns on; the game itself does not change.
+It is one app, `pictionagent`, built on the **WICA** agentic framework. What the host can do in a given run — speak aloud, hear the players, move a robot's head — is not chosen by a command or a build: it follows from **which sections the config has**. The host always has a body: the computer the game runs on, or a Reachy Mini. With the minimum config it is the computer with no voice: the game is played by typing, the host's lines read on the page. Add a section and the matching capability turns on; the game itself does not change.
 
 ## The core idea: one game, capabilities from the config
 
@@ -17,7 +17,7 @@ It is one app, `pictionagent`, built on the **WICA** agentic framework. What the
 | `asr` | no | Spoken guesses; typing still works |
 | `tts` | no | A spoken voice through the computer's speakers |
 | `audio_processing` | no | Echo cancellation and noise suppression on the computer's mic |
-| `reachy` | no | A Reachy Mini as the body: its voice, mic, emotions, the players it sees |
+| `reachy` | no | A Reachy Mini as the body instead of the computer: its voice, mic, emotions, the players it sees |
 
 Absent means off. Three things are derived from the sections, at session start, and nothing else reads them:
 
@@ -34,7 +34,7 @@ Pictionagent depends on **WICA Interaction** for the hardware-facing parts and w
 | Reused from WICA Interaction | For |
 |---|---|
 | The `Embodiment` protocol | The one shape the session build is written against |
-| `ComputerEmbodiment` | The spoken voice through the speakers, the mic processing |
+| `ComputerEmbodiment` | The computer as the body: the spoken voice through the speakers, or a text-only `say` without `tts`; the mic processing |
 | `ReachyEmbodiment` | The robot's voice and mic, its action Commands, the players it sees as an input |
 | `AsrBridge` | Speech in: live partial text, each closed utterance delivered once |
 | Its config classes and small config helpers | Filling the objects the two embodiments take |
@@ -47,7 +47,7 @@ Pictionagent depends on **WICA Interaction** for the hardware-facing parts and w
  typed box ─────────────────────────────┐
  mic ─▶ AsrBridge ─ final utterance ────┴─▶ world "player_utterance" ─▶ WICA Agent
           └─ partial text ─▶ page (inert)                                │
-                                                                         ├─ <say>…</say> ─▶ the body's voice, or the text voice ─▶ heard / read
+                                                                         ├─ <say>…</say> ─▶ the body's voice, spoken or text-only ─▶ heard / read
  body.inputs() (the robot's users) ─▶ world ───────────────────────────▶ │
                                                                          ├─ game Commands ─▶ world (round state) ─▶ game_phase (derived)
                                                                          │        └─ start_drawing ─▶ Drawer ─ segment events ─▶ board ─▶ page canvas
@@ -68,7 +68,7 @@ One flat package, `src/pictionagent/`, one module per concept:
 | `config.py` | The config file's loader; the `game` section | [configuration.md](configuration.md) |
 | `capabilities.py` | What this session can do | [capabilities.md](capabilities.md) |
 | `persona.py`, `persona/*.md` | The persona assembled from the host's character and the packaged fragments | [persona.md](persona.md), [game.md](game.md) |
-| `controller.py`, `text_voice.py` | The `GameController`: builds, starts and closes one session, and is the one object the page talks to; the voice used when there is none | [session.md](session.md) |
+| `controller.py` | The `GameController`: builds, starts and closes one session, and is the one object the page talks to | [session.md](session.md) |
 | `board.py`, `conversation.py`, `page.py` | The round as the page shows it; how the game reads in the conversation, the secret redacted; the render functions and the Gradio page | [page.md](page.md) |
 | `app.py` | The `pictionagent --config` command and its lifecycle | [app.md](app.md) |
 
@@ -76,7 +76,7 @@ Plus the cross-cutting [project.md](project.md) (tooling, dependencies, extras) 
 
 ## What it is (and isn't) — v1
 
-- **Text, voice or robot, from one config.** No body, the computer's voice, or a Reachy Mini; speech in or typing.
+- **The computer or the robot, from one config.** The computer, with or without a voice, or a Reachy Mini; speech in or typing.
 - **The canvas is the only drawing surface.** The drawing engine is written so a physical arm can draw the same segments later; none is built.
 - **No scoring, no player identities.** A round is guessed, revealed or cancelled; who guessed is not tracked.
 - **A guess said while the host is reasoning is lost.** WICA runs one reasoning call at a time and drops inputs arriving mid-step; there is no barge-in. Accepted for v1.

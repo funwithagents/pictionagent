@@ -18,9 +18,9 @@ EXAMPLES = sorted(REPO.glob("config.*.example.json"))
 
 def test_there_are_three_examples() -> None:
     assert [path.name for path in EXAMPLES] == [
+        "config.computer-voice.example.json",
         "config.computer.example.json",
         "config.reachy.example.json",
-        "config.text.example.json",
     ]
 
 

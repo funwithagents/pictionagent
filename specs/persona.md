@@ -32,7 +32,7 @@ Assembling it, instead of shipping one prompt per setup, is what keeps the promp
 | 3 | How you speak | `speaking_aloud.md` if `speaks_aloud`, else `speaking_text.md` | Always, one of the two |
 | 4 | How you hear | `hearing_speech.md` if `hears_speech`, else `hearing_typed.md` | Always, one of the two |
 | 5 | Your body | `reachy.md` | When `body` is `reachy` |
-| 6 | The body's own addendum | The entered embodiment's `prompt_addendum` | When there is a body and it is not empty |
+| 6 | The body's own addendum | The entered robot's `prompt_addendum` | On the robot, when it is not empty |
 
 ```python
 def assemble_persona(
@@ -61,6 +61,8 @@ Every fragment is written in the second person and stands on its own under its o
 - **`hearing_speech.md`.** The players speak; each utterance arrives whole. Speech recognition mishears: a guess that sounds like the answer may well be the answer, and an utterance that makes no sense can be ignored or asked again. Several people may be talking.
 - **`hearing_typed.md`.** The players type; each line arrives as written.
 - **`reachy.md`.** The body rules for a Reachy Mini: use emotions sparingly and for a real moment (a correct guess, the reveal); never speak and play an emotion in the same turn, since the emotion has its own sound and moves the head; do things that depend on one another in order, across turns; only claim to be doing what a Command's result confirms. The emotion names and the players in view are listed by the body's own addendum, which follows.
+
+The computer's own addendum is left out. Without a voice it says the replies are read while "the person still talks to you out loud", which is wrong when the players type; how the replies reach the players is what parts 3 and 4 already say, from the capabilities.
 
 The speaking fragments both teach the same `<say>` tag. That is deliberate: the host always speaks the same way, and only where the words go differs ([session.md](session.md), "The text voice").
 

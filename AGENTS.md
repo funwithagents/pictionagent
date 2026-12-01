@@ -16,7 +16,7 @@ Where things live. This is a coarse, module-level map — for the full file inve
 | `tests/` | Fast, deterministic, no-network tests; mirrors the `src/pictionagent/` module structure |
 | `tests-e2e/` | Opt-in live tests that call real external services (not collected by default `pytest`) |
 | `prompts/` | The default host character (`host.md`), the one part of the persona meant to be edited |
-| `config.*.example.json` | The example configs, one per setup (text, computer, Reachy): templates to copy to a git-ignored `*.local.json` |
+| `config.*.example.json` | The example configs, one per setup (the computer typed or spoken, the Reachy Mini): templates to copy to a git-ignored `*.local.json` |
 
 ### `src/pictionagent/` modules
 
@@ -33,7 +33,6 @@ Where things live. This is a coarse, module-level map — for the full file inve
 | `src/pictionagent/commands.py` | Every game Command and the round-safety guards | [commands.md](specs/commands.md) |
 | `src/pictionagent/capabilities.py` | What a session can do, computed from what actually came up | [capabilities.md](specs/capabilities.md) |
 | `src/pictionagent/persona.py` | The system prompt assembled per session from the character and the packaged fragments (`persona/*.md`) | [persona.md](specs/persona.md), [game.md](specs/game.md) |
-| `src/pictionagent/text_voice.py` | The output Command used when no body speaks | [session.md](specs/session.md) |
 | `src/pictionagent/controller.py` | The `GameController`: builds, starts and closes one session; the one object the page talks to | [session.md](specs/session.md), [page.md](specs/page.md) |
 | `src/pictionagent/board.py` | The round as the page shows it: segments, category, phase, the reveal once resolved | [page.md](specs/page.md) |
 | `src/pictionagent/conversation.py` | How the game reads in WICA's transcript, the secret masked | [page.md](specs/page.md) |
@@ -86,8 +85,8 @@ Some tests call real external services over the network. They live in `tests-e2e
 The tier plays real rounds on three setups (specs/e2e.md):
 
 ```
-uv run pytest tests-e2e/test_text.py                                   # WICA_ANTHROPIC_API_KEY
-WICA_E2E_MIC_DEVICE="BlackHole 2ch" uv run pytest tests-e2e/test_computer.py   # + DEEPGRAM_API_KEY, a virtual audio cable
+uv run pytest tests-e2e/test_computer_typed.py                         # WICA_ANTHROPIC_API_KEY
+WICA_E2E_MIC_DEVICE="BlackHole 2ch" uv run pytest tests-e2e/test_computer_spoken.py   # + DEEPGRAM_API_KEY, a virtual audio cable
 PICTIONAGENT_E2E_REACHY=1 REACHY_MINI_E2E_SIM_VIEWER=1 WICA_E2E_MIC_DEVICE="BlackHole 2ch" uv run pytest tests-e2e/test_reachy.py   # + the MuJoCo simulator
 uv run pytest tests-e2e/test_drawing_live.py                           # PICTIONAGENT_HF_TOKEN
 ```
@@ -114,5 +113,5 @@ uv run ruff check .
 uv run ruff format .
 uv run pyright
 uv run pytest
-uv run pictionagent --config config.text.local.json   # play
+uv run pictionagent --config config.computer.local.json   # play
 ```
