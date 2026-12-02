@@ -244,6 +244,19 @@ def test_the_countdown_is_announced_with_its_length() -> None:
     assert "20 seconds left to guess" in prompt
 
 
+def test_a_host_that_speaks_aloud_lets_itself_finish() -> None:
+    aloud = assemble_persona(
+        CHARACTER, Capabilities(body="computer", speaks_aloud=True), grace_seconds=10
+    )
+    written = assemble_persona(CHARACTER, Capabilities(), grace_seconds=10)
+
+    assert "While your `say` is still running, say nothing new" in aloud
+    assert "end that same response with a `<next>` note" in aloud
+    assert "Cut yourself off only on purpose" in aloud
+    # Written lines are delivered at once: there is nothing to wait for.
+    assert "Let yourself finish" not in written
+
+
 def test_no_game_starts_before_a_player_asks() -> None:
     rules = fragment("game_rules")
 

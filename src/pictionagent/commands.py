@@ -155,8 +155,9 @@ def build_commands(
         world.update(w.SECRET_ITEM, None)
         _reset_drawing()
         return (
-            "New round opened (category kept, previous drawing cleared). Now secretly pick an "
-            "item and call draw_item with it, with a few words in the same response."
+            "New round opened (category kept, previous drawing cleared). Once your line to "
+            "the players has been heard, secretly pick an item and call draw_item with it, with "
+            "a few words in the same response."
         )
 
     def set_category(category: str) -> str:
@@ -167,8 +168,9 @@ def build_commands(
             if canonical.casefold() == category.strip().casefold():
                 world.update(w.SELECTED_CATEGORY, canonical)
                 return (
-                    f"Category set to {canonical}. Now secretly pick an item and call "
-                    "draw_item with it, with a few words in the same response."
+                    f"Category set to {canonical}. Once your line to the players has been heard, "
+                    "secretly pick an item and call draw_item with it, with a few words in the "
+                    "same response."
                 )
         available = ", ".join(categories) if categories else "(none)"
         return f"{category!r} is not an available category. Choose one of: {available}."

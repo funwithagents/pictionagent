@@ -19,6 +19,8 @@ Implements `specs/game.md` ("Few moves to the drawing") and `specs/commands.md` 
 2. `draw_item(item)`: the secret, the generation and the playback in one Command, with the guards and the cancellation handling of the two it replaces.
 3. The words that go with `draw_item` kept to a few, so they end before the picture is ready; the rest of the announcement goes with the category.
 
+4. The spoken voice's fragment teaches the host to let itself finish: nothing new said while its `say` runs, a `<next>` note to be called back, cutting itself off only on purpose.
+
 ## Verification
 
 - Lint, type check, the fast tier.

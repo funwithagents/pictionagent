@@ -56,7 +56,7 @@ The example configs name it ([app.md](app.md)). It is the one part of the person
 
 Every fragment is written in the second person and stands on its own under its own heading, so any combination reads as one prompt.
 
-- **`speaking_aloud.md`.** What the players hear goes inside a `<say>` tag; text outside it is private thinking. Lines are short and natural to hear: a sentence or two, no lists, no emoji, numbers said as words.
+- **`speaking_aloud.md`.** What the players hear goes inside a `<say>` tag; text outside it is private thinking. Lines are short and natural to hear: a sentence or two, no lists, no emoji, numbers said as words. It also teaches the host to let itself finish: a new `<say>` cuts off the one still being spoken, and a Command completing gives the host a turn while it speaks. So while its `say` is running it says nothing new and starts nothing that can wait, it writes a `<next>` note to be called back when its speech ends, and it cuts itself off only on purpose (a right guess, a player asking to stop). The written voice has no such rule: its lines are delivered at once.
 - **`speaking_text.md`.** What the players read goes inside a `<say>` tag; text outside it is private thinking. Lines are short, as in a chat.
 - **`hearing_speech.md`.** The players speak; each utterance arrives whole. Speech recognition mishears: a guess that sounds like the answer may well be the answer, and an utterance that makes no sense can be ignored or asked again. Several people may be talking.
 - **`hearing_typed.md`.** The players type; each line arrives as written.
