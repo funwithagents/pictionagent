@@ -232,7 +232,8 @@ def test_the_rules_ask_for_a_line_with_every_move() -> None:
 
     assert "every move you make comes with a short line in the same response" in rules
     assert "that the drawing is coming" in rules
-    assert "Do the first two in one response whenever you can" in rules
+    assert "answer the players at once" in rules
+    assert "do not pick your item yet" in rules
     assert "when the countdown starts" in rules
 
 
@@ -257,7 +258,7 @@ def test_the_rules_keep_the_secret_out_of_every_word() -> None:
 
     assert "never write it anywhere in your response" in rules
     assert "private thoughts" in rules
-    assert "goes into `prepare_drawing`, and nowhere else" in rules
+    assert "goes into `draw_item`, and nowhere else" in rules
 
 
 def test_the_default_character_says_nothing_about_rules_or_commands() -> None:

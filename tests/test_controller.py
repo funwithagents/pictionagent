@@ -203,8 +203,7 @@ def test_a_revealed_round(sessions: Callable[..., Session]) -> None:
     assert list(view.segments) == segments_of(SQUARE)
     assert session.host.moves == [
         "set_category",
-        "prepare_drawing",
-        "start_drawing",
+        "draw_item",
         "start_grace_period",
         "end_round",
     ]
@@ -267,7 +266,7 @@ def test_the_secret_never_reaches_the_conversation_before_the_end(
 
     assert all("giraffe" not in text for text in seen)
     assert HIDDEN in seen[-1]
-    assert "prepare_drawing" in seen[-1]
+    assert "draw_item" in seen[-1]
 
 
 # --- Without a body, and with one -----------------------------------------------------------------

@@ -25,6 +25,7 @@ Implementation plans for Pictionagent — each plan turns a settled part of a sp
 | [202612021700_one-move-to-the-drawing.md](202612021700_one-move-to-the-drawing.md) | One `draw_item` Command from the secret to the picture, issued with the category in one response: two reasoning steps fewer before the first line | Done |
 | [202612021900_the-drawing-after-its-announcement.md](202612021900_the-drawing-after-its-announcement.md) | `draw_item` split into `prepare_drawing` and `start_drawing` so the announcement is heard first; a right guess stopped and reacted to before the words; short answers to wrong guesses | Done |
 | [202612022100_a-celebrate-command.md](202612022100_a-celebrate-command.md) | `celebrate`, on a body that plays emotions: a short happy emotion picked among `game.celebration_emotions` for a right guess; `play_emotion` kept for the rest | Done |
+| [202612022200_the-players-answered-at-once.md](202612022200_the-players-answered-at-once.md) | The category answered in a response of its own; `prepare_drawing` and `start_drawing` merged into one `draw_item` | Done |
 | _(add plans here — see [_plan-template.md](_plan-template.md))_ | | |
 
 ## Status legend

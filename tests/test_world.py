@@ -40,7 +40,6 @@ def rendered(world: World, key: str) -> str:
         ("Animals", None, None, None, None, GamePhase.CHOOSING),
         (None, "cat", None, None, None, GamePhase.CHOOSING),
         ("Animals", "cat", DrawingStatus.GENERATING, None, None, GamePhase.CHOOSING),
-        ("Animals", "cat", DrawingStatus.READY, None, None, GamePhase.CHOOSING),
         ("Animals", "cat", DrawingStatus.RUNNING, None, None, GamePhase.DRAWING),
         # The drawing finished: starting the grace clock is a move of the drawing phase.
         ("Animals", "cat", DrawingStatus.DONE, None, None, GamePhase.DRAWING),

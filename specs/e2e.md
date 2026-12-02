@@ -103,9 +103,9 @@ Three scenarios, each on a freshly built controller, written once in `scenarios.
 
 **What every scenario also asserts:**
 
-- **The phases are walked in order**, from the Commands the host issued: `prepare_drawing`, `start_drawing`, then `start_grace_period` in the revealed round, then `end_round` with the expected outcome.
+- **The phases are walked in order**, from the Commands the host issued: `draw_item`, then `start_grace_period` in the revealed round, then `end_round` with the expected outcome.
 - **The drawing is the fixed one:** the segments on the board are a prefix of the expected polygon, the whole of it in the revealed round.
-- **The secret is redacted until the end:** before the round is resolved, `snapshot().round.reveal` is `None` and the conversation shows `prepare_drawing` with its argument hidden; after, the reveal carries the item the World holds.
+- **The secret is redacted until the end:** before the round is resolved, `snapshot().round.reveal` is `None` and the conversation shows `draw_item` with its argument hidden; after, the reveal carries the item the World holds.
 - **Nothing was missing:** the controller's `missing` lines are empty at start.
 - **WICA's own checks pass** over the run: no failed reaction, no cancel colliding with a running action.
 

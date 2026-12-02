@@ -40,9 +40,9 @@ def execution(
     )
 
 
-def test_prepare_drawing_never_shows_its_argument() -> None:
+def test_draw_item_never_shows_its_argument() -> None:
     for state in ("running", "complete"):
-        shown = display_entry(execution("prepare_drawing", {"item": "giraffe"}, state))
+        shown = display_entry(execution("draw_item", {"item": "giraffe"}, state))
 
         assert shown is not None
         assert "giraffe" not in shown.label
@@ -74,7 +74,7 @@ def test_a_body_label_comes_first() -> None:
     display = with_body_labels({"users_in_view": lambda value: f"👀 {value}"})
 
     shown = display(entry("users_in_view", "user 1"))
-    fallback = display(execution("prepare_drawing", {"item": "giraffe"}))
+    fallback = display(execution("draw_item", {"item": "giraffe"}))
 
     assert shown is not None and shown.label == "👀 user 1"
     assert fallback is not None and HIDDEN in (fallback.detail or "")
@@ -98,11 +98,9 @@ def test_the_events_mask_the_argument_for_later_subscribers() -> None:
     wica.on_agent_command.subscribe(lambda command: seen.append(dict(command.args)))
 
     wica.on_agent_command_started.emit(
-        CommandIssued("prepare_drawing", {"item": "giraffe"}, "1")
+        CommandIssued("draw_item", {"item": "giraffe"}, "1")
     )
-    wica.on_agent_command.emit(
-        CommandIssued("prepare_drawing", {"item": "giraffe"}, "1")
-    )
+    wica.on_agent_command.emit(CommandIssued("draw_item", {"item": "giraffe"}, "1"))
     wica.on_agent_command.emit(
         CommandIssued("set_category", {"category": "Animals"}, "2")
     )

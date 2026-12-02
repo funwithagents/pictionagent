@@ -97,7 +97,7 @@ class PictionagentConfig:
 
 No key is ever stored in the file. Each section names the environment variable holding its key, as its owner prescribes, and the `game` section does the same for the drawing token. A missing variable surfaces when the session is built, as a line on the page's banner saying what to set ([session.md](session.md)).
 
-The drawing token is the one exception to "the session opens anyway" worth knowing: without it the session runs, but `prepare_drawing` cannot generate its picture and no round can be played. The banner says so at start.
+The drawing token is the one exception to "the session opens anyway" worth knowing: without it the session runs, but `draw_item` cannot generate its picture and no round can be played. The banner says so at start.
 
 ## Open questions
 
