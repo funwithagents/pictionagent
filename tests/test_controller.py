@@ -467,7 +467,9 @@ def test_an_unreadable_character_file_is_listed(
 ) -> None:
     session = sessions(wica=wica_config(system_prompt_file="/nowhere/host.md"))
 
-    assert any("/nowhere/host.md" in line for line in session.controller.missing)
+    # The character file's path, as the platform writes it (`C:\\nowhere\\host.md` on Windows).
+    missing = session.controller.missing
+    assert any("nowhere" in line and "host.md" in line for line in missing), missing
     assert session.controller.wica is None
 
 

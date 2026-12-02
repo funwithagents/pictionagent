@@ -76,7 +76,8 @@ def test_an_unreadable_file_is_refused_naming_it(
 
     with pytest.raises(ValueError, match=expected) as raised:
         load_config(str(path))
-    assert str(path) in str(raised.value)
+    # The loader names the file as Python writes it (`'C:\\...'` on Windows), so compare that.
+    assert repr(str(path)) in str(raised.value)
 
 
 def test_an_unknown_section_is_refused_naming_it(tmp_path: Path) -> None:
