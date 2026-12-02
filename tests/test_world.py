@@ -39,7 +39,7 @@ def rendered(world: World, key: str) -> str:
         (None, None, None, None, None, GamePhase.IDLE),
         ("Animals", None, None, None, None, GamePhase.CHOOSING),
         (None, "cat", None, None, None, GamePhase.CHOOSING),
-        ("Animals", "cat", DrawingStatus.READY, None, None, GamePhase.CHOOSING),
+        ("Animals", "cat", DrawingStatus.GENERATING, None, None, GamePhase.CHOOSING),
         ("Animals", "cat", DrawingStatus.RUNNING, None, None, GamePhase.DRAWING),
         # The drawing finished: starting the grace clock is a move of the drawing phase.
         ("Animals", "cat", DrawingStatus.DONE, None, None, GamePhase.DRAWING),
@@ -207,7 +207,7 @@ def test_the_shown_entries_read_as_the_spec_says(world: World) -> None:
 @pytest.mark.parametrize(
     ("key", "wrong"),
     [
-        (w.DRAWING_STATUS, "ready"),
+        (w.DRAWING_STATUS, "generating"),
         (w.GRACE_STATUS, "running"),
         (w.ROUND_OUTCOME, "guessed"),
         (w.GAME_PHASE, "idle"),

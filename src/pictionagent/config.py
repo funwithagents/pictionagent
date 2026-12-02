@@ -64,7 +64,24 @@ def _valid_categories(value: Any) -> bool:
     return len({c.strip().casefold() for c in value}) == len(value)
 
 
+def _valid_emotions(value: Any) -> bool:
+    return (
+        isinstance(value, list)
+        and bool(value)
+        and all(isinstance(name, str) and name.strip() for name in value)
+    )
+
+
 DEFAULT_CATEGORIES = ("Animals", "Monuments", "Vehicles")
+# Happy emotions of the Reachy Mini library that last under 3.5 s: a celebration should not keep
+# the players waiting for the host's words (specs/commands.md, "The celebration").
+DEFAULT_CELEBRATION_EMOTIONS = (
+    "success1",
+    "success2",
+    "enthusiastic1",
+    "enthusiastic2",
+    "proud3",
+)
 
 GAME_FIELDS: tuple[_Field, ...] = (
     _Field(
@@ -97,6 +114,12 @@ GAME_FIELDS: tuple[_Field, ...] = (
         lambda v: isinstance(v, str) and bool(v.strip()),
         "the name of an environment variable",
     ),
+    _Field(
+        "celebration_emotions",
+        list(DEFAULT_CELEBRATION_EMOTIONS),
+        _valid_emotions,
+        "a non-empty list of emotion names",
+    ),
 )
 
 
@@ -109,6 +132,7 @@ class GameConfig:
     segment_delay_ms: float = 250.0
     n_points: int = 60
     hf_token_env: str = "PICTIONAGENT_HF_TOKEN"
+    celebration_emotions: tuple[str, ...] = DEFAULT_CELEBRATION_EMOTIONS
 
     @classmethod
     def from_dict(cls, data: Any, *, path: str) -> GameConfig:
@@ -138,6 +162,9 @@ class GameConfig:
             segment_delay_ms=float(values["segment_delay_ms"]),
             n_points=values["n_points"],
             hf_token_env=values["hf_token_env"].strip(),
+            celebration_emotions=tuple(
+                name.strip() for name in values["celebration_emotions"]
+            ),
         )
 
 

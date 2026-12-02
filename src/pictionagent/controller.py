@@ -25,7 +25,7 @@ from functools import partial
 from typing import Any, Protocol
 
 from asr_engine.config import ASREngineConfig
-from wica import Wica, World
+from wica import Command, Wica, World
 from wica.config import ConfigError, WicaConfig, resolve_system_prompt
 from wica.contrib.gradio import ReactionLog, TranscriptLog
 from wica_interaction.asr_bridge import AsrBridge
@@ -38,7 +38,13 @@ from wica_interaction.system import asr_config_for
 from pictionagent import world as w
 from pictionagent.board import GameBoard, RoundView
 from pictionagent.capabilities import Body, Capabilities, capabilities
-from pictionagent.commands import Generate, build_commands
+from pictionagent.commands import (
+    PLAY_EMOTION_COMMAND,
+    Generate,
+    announced_drawing,
+    build_celebrate,
+    build_commands,
+)
 from pictionagent.config import GameConfig, PictionagentConfig, voiceless_computer
 from pictionagent.conversation import (
     LastLines,
@@ -283,6 +289,20 @@ class GameController:
             if self.body is not None:
                 for command in self.body.commands():
                     self.wica.register_command(command)
+                    # A body that plays emotions also celebrates: one Command, the emotion
+                    # picked for the host among the configured ones (specs/commands.md).
+                    fn = command.callable if isinstance(command, Command) else command
+                    name = (
+                        command.name
+                        if isinstance(command, Command)
+                        else getattr(command, "__name__", "")
+                    )
+                    if name == PLAY_EMOTION_COMMAND and fn is not None:
+                        self.wica.register_command(
+                            build_celebrate(fn, self._game.celebration_emotions)
+                        )
+            # The host always speaks before the drawing starts (specs/commands.md).
+            self.wica.add_response_guard(announced_drawing(), name="announced_drawing")
 
     @classmethod
     def degraded(cls, message: str) -> GameController:

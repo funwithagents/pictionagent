@@ -32,6 +32,7 @@ MARKERS = {
 
 ROBOT_COMMANDS = (
     "play_emotion",
+    "celebrate",
     "set_motors_state",
     "get_motors_state",
     "start_tracking",
@@ -157,7 +158,9 @@ def test_a_robot_that_acts_celebrates_every_right_guess() -> None:
     )
 
     assert "Celebrate every right guess" in acting
-    assert '`end_round("guessed")`, and write a `<next>` note to celebrate' in acting
+    assert "you always call `celebrate`, before you say a word about it" in acting
+    assert "stop what is running and call `celebrate`, without a word" in acting
+    assert "once it has completed: say the guess is right" in acting
     assert "Never answer an ordinary wrong guess with one" in acting
     assert "Celebrate every right guess" not in still
 
@@ -228,7 +231,9 @@ def test_the_rules_ask_for_a_line_with_every_move() -> None:
     rules = fragment("game_rules")
 
     assert "every move you make comes with a short line in the same response" in rules
-    assert "when the drawing starts" in rules
+    assert "that the drawing is coming" in rules
+    assert "answer the players at once" in rules
+    assert "do not pick your item yet" in rules
     assert "when the countdown starts" in rules
 
 
@@ -239,12 +244,34 @@ def test_the_countdown_is_announced_with_its_length() -> None:
     assert "20 seconds left to guess" in prompt
 
 
+def test_a_host_that_speaks_aloud_lets_itself_finish() -> None:
+    aloud = assemble_persona(
+        CHARACTER, Capabilities(body="computer", speaks_aloud=True), grace_seconds=10
+    )
+    written = assemble_persona(CHARACTER, Capabilities(), grace_seconds=10)
+
+    assert "While your `say` is still running, say nothing new" in aloud
+    assert "end that same response with a `<next>` note" in aloud
+    assert "Cut yourself off only on purpose" in aloud
+    # Written lines are delivered at once: there is nothing to wait for.
+    assert "Let yourself finish" not in written
+
+
+def test_no_game_starts_before_a_player_asks() -> None:
+    rules = fragment("game_rules")
+
+    assert "none starts until a player asks for one" in rules
+    assert "then simply chat" in rules
+    assert "Do not list the categories or push the game again" in rules
+    assert "once a round is on, you drive it" in rules
+
+
 def test_the_rules_keep_the_secret_out_of_every_word() -> None:
     rules = fragment("game_rules")
 
     assert "never write it anywhere in your response" in rules
     assert "private thoughts" in rules
-    assert "goes into `set_item`, and nowhere else" in rules
+    assert "goes into `draw_item`, and nowhere else" in rules
 
 
 def test_the_default_character_says_nothing_about_rules_or_commands() -> None:

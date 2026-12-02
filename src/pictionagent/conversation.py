@@ -3,9 +3,9 @@
 The conversation is WICA's own transcript. This module gives it two things:
 
 - ``display_entry``, the display hook WICA's transcript accepts: the player's utterance as the
-  players' side, the host's spoken or written lines titled as such, and ``set_item`` with its
+  players' side, the host's spoken or written lines titled as such, and ``draw_item`` with its
   argument hidden;
-- ``mask_secret``, which hides ``set_item``'s argument in the instrumentation events themselves.
+- ``mask_secret``, which hides ``draw_item``'s argument in the instrumentation events themselves.
   WICA hands each subscriber of an event the same copy of the arguments and lets a subscriber
   change it without touching what the Command receives; subscribed before the transcript, it masks
   the argument before the transcript first draws the item. The display hook alone would leave the
@@ -28,7 +28,7 @@ from wica.contrib.gradio import EntryDisplay
 from pictionagent import world as w
 
 HIDDEN = "«hidden»"
-SECRET_COMMAND = "set_item"
+SECRET_COMMAND = "draw_item"
 SECRET_ARGUMENT = "item"
 # The name of every voice the host speaks or writes through (the embodiments' and the text voice).
 VOICE_COMMAND = "say"
@@ -68,7 +68,7 @@ def with_body_labels(
 
 
 def mask_secret(wica: Wica) -> None:
-    """Hide ``set_item``'s argument in the events every later subscriber receives. Call it before
+    """Hide ``draw_item``'s argument in the events every later subscriber receives. Call it before
     building the transcript."""
 
     def mask(command: CommandIssued) -> None:

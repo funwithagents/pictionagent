@@ -203,9 +203,7 @@ def test_a_revealed_round(sessions: Callable[..., Session]) -> None:
     assert list(view.segments) == segments_of(SQUARE)
     assert session.host.moves == [
         "set_category",
-        "set_item",
-        "generate_drawing",
-        "start_drawing",
+        "draw_item",
         "start_grace_period",
         "end_round",
     ]
@@ -268,7 +266,7 @@ def test_the_secret_never_reaches_the_conversation_before_the_end(
 
     assert all("giraffe" not in text for text in seen)
     assert HIDDEN in seen[-1]
-    assert "set_item" in seen[-1]
+    assert "draw_item" in seen[-1]
 
 
 # --- Without a body, and with one -----------------------------------------------------------------
@@ -309,6 +307,32 @@ def test_the_last_lines_reach_the_snapshot(sessions: Callable[..., Session]) -> 
 def wave(direction: str) -> str:
     """Wave at the players."""
     return f"waved {direction}"
+
+
+def registered(session: Session) -> set[str]:
+    """The names of the Commands the session's agent can issue."""
+    wica = session.controller.wica
+    assert wica is not None
+    return set(wica.agent.commands)
+
+
+async def play_emotion(name: str) -> str:
+    """Play an emotion."""
+    return f"OK — played the {name!r} emotion."
+
+
+def test_a_body_that_plays_emotions_also_celebrates(
+    sessions: Callable[..., Session],
+) -> None:
+    moving = sessions(body=FakeEmbodiment(commands=[wave, play_emotion]))
+    assert {"wave", "play_emotion", "celebrate"} <= registered(moving)
+
+
+def test_a_body_without_emotions_has_no_celebration(
+    sessions: Callable[..., Session],
+) -> None:
+    waving = sessions(body=FakeEmbodiment(commands=[wave]))
+    assert "celebrate" not in registered(waving)
 
 
 def test_a_body_speaks_acts_and_perceives(sessions: Callable[..., Session]) -> None:

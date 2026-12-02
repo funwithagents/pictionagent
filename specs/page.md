@@ -44,10 +44,12 @@ What the players need, and nothing that can show the secret before the round is 
    - The reveal is drawn as HTML (the picture inlined as a data URI), not as a Gradio image, so that the two squares match.
 3. **The countdown**, over the canvas's top-right corner while the grace period runs: a badge with ⏱ and the seconds left, dark, then red for the last five seconds. It is its own element laid over the canvas, so each second redraws the badge alone. It is gone once the countdown ends or is stopped.
 4. **The subtitles**, one row under the board, the page's whole width, in two halves:
-   - on the left, 🤖 what the host last said, written or spoken, from the moment its line is complete;
-   - on the right, 👤 what the players said: while they speak, the recogniser's partial text, in italics; otherwise their last line, spoken or typed.
+   - on the left, under a 🤖, what the host last said, written or spoken, from the moment its line is complete;
+   - on the right, under a 👤, what the players said: while they speak, the recogniser's partial text, in italics; otherwise their last line, spoken or typed.
 
-   Each half keeps two lines' height and cuts its text there, said or not, so the board never moves when someone speaks; the board is sized to leave the row its room. A half with nothing said yet is drawn empty. The row is its own element, so that a new partial redraws it and not the drawing. It shows what the host says in every setup, which is how a typed game, with no voice, reads the host on the Game tab.
+   The two emoji are badges on the top edge of their half, not part of the text: they take none of its room, and name each half before anything is said in it.
+
+   Each half keeps the same height, two lines of the largest font (20 px), said or not, so the board never moves when someone speaks; the board is sized to leave the row its room. **A longer text is drawn smaller until it fits**, down to 9 px, so a line is read whole and not cut. The page does that, not the server, since how many words a line holds depends on the window: a short script attached to the row (`FIT_SUBTITLES_JS`, Gradio's `js_on_load`) starts each half at the largest font and shrinks it while its text overflows its box, again whenever the text changes or the window is resized. Without the script, or under 9 px, a text too long is cut at the box. A half with nothing said yet holds its badge alone. The row is its own element, so that a new partial redraws it and not the drawing. It shows what the host says in every setup, which is how a typed game, with no voice, reads the host on the Game tab.
 
 #### The Control tab
 
@@ -124,7 +126,7 @@ The conversation is WICA's own transcript (`TranscriptLog` and its panel), which
 | Entry | Shown as |
 |---|---|
 | `player_utterance` | The utterance, as the players' side of the conversation |
-| A `set_item` execution | `set_item(item=«hidden»)`, whatever its state |
+| A `draw_item` execution | `draw_item(item=«hidden»)`, whatever its state |
 | Any other Command execution, any body input | WICA's default, or the body's own label for its entries |
 
 For the Game tab's subtitles, `LastLines` keeps the last line each side said: the last non-empty `player_utterance`, followed by a World listener; and the text of the last output Command (`is_output`), from the agent's `on_agent_command` event, which carries the whole line. It is written from the session's loop and read from the page's threads, so it is thread-safe. The controller builds it over the agent and fills `GameView.lines` from it.
@@ -133,13 +135,13 @@ For the Game tab's subtitles, `LastLines` keeps the last line each side said: th
 
 The secret is kept off the players' view by **redaction**, in two places:
 
-- **In the conversation**, `set_item`'s argument is hidden. The Command still shows, so the players see that the host has chosen something. Two things do it: `mask_secret` subscribes to the agent's instrumentation events before the transcript does and replaces the argument in the copy every later subscriber receives, which WICA allows without touching what the Command itself gets; and the display hook hides it again on every later state of the Command. Without the first, the transcript would draw the raw argument when the Command starts. `set_item`'s reply does not repeat the item, since the transcript shows each result in clear.
+- **In the conversation**, `draw_item`'s argument is hidden. The Command still shows, so the players see that the host has chosen something. Two things do it: `mask_secret` subscribes to the agent's instrumentation events before the transcript does and replaces the argument in the copy every later subscriber receives, which WICA allows without touching what the Command itself gets; and the display hook hides it again on every later state of the Command. Without the first, the transcript would draw the raw argument when the Command starts. None of `draw_item`'s replies repeats the item, since the transcript shows each result in clear.
 - **On the board**, the item and the image are revealed only once `round_outcome` is set, and are read at that moment. Before that, `reveal` is `None`.
 
 What redaction does not cover:
 
 - **The host's spoken lines**, in the conversation and in the subtitles. That is the host's to guard: it is taught never to say the item ([game.md](game.md)).
-- **The host's private text.** The transcript shows what the model writes outside its `<say>` tag, and there is no hook on it. The game rules therefore tell the host never to write the item anywhere in its response, private text included, and to pass it to `set_item` only.
+- **The host's private text.** The transcript shows what the model writes outside its `<say>` tag, and there is no hook on it. The game rules therefore tell the host never to write the item anywhere in its response, private text included, and to pass it to `draw_item` only.
 - **The debug panels**, which are unredacted by design (below).
 
 ### The module panels

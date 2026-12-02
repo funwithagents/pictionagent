@@ -49,7 +49,7 @@ class GamePhase(enum.StrEnum):
 
 
 class DrawingStatus(enum.StrEnum):
-    READY = "ready"
+    GENERATING = "generating"
     RUNNING = "running"
     DONE = "done"
     STOPPED = "stopped"
@@ -72,11 +72,13 @@ class RoundOutcome(enum.StrEnum):
 # The current phase and the move expected next; static per phase.
 PHASE_LINES: dict[GamePhase, str] = {
     GamePhase.IDLE: (
-        "Phase: idle — no round is running; greet the players and invite them to start."
+        "Phase: idle — no round is running; say hello and chat. A game starts only when a "
+        "player asks for one."
     ),
     GamePhase.CHOOSING: (
-        "Phase: choosing — a round is opening; settle the category, secretly pick an item, "
-        "generate its drawing, then start drawing."
+        "Phase: choosing — a round is opening; settle the category and tell the players, then "
+        "secretly pick an item and draw it with draw_item (once called, its picture is being "
+        "prepared: wait for it)."
     ),
     GamePhase.DRAWING: (
         "Phase: drawing — the picture is being drawn live; narrate and judge guesses. On a "
@@ -160,8 +162,8 @@ def derive_phase(
     """The phase, from the round's raw state; the first matching rule wins (specs/world.md).
 
     ``done`` and ``stopped`` stay in ``drawing``: the drawing has finished or been halted, and the
-    move (start the grace clock, or end the round) belongs to that phase. Only ``ready`` — generated,
-    not drawn — is still ``choosing``."""
+    move (start the grace clock, or end the round) belongs to that phase. Only ``generating`` — the
+    item chosen, its picture not drawn yet — is still ``choosing``."""
     if round_outcome is not None:
         return GamePhase.RESOLVED
     if grace_status is not None:

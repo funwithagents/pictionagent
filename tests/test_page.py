@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import html
 import io
 import re
 from typing import Any
@@ -18,6 +19,7 @@ from pictionagent.controller import BodyView, GameController, GameView, SpeechVi
 from pictionagent.conversation import LinesView
 from pictionagent.drawer import Point, segments_of
 from pictionagent.page import (
+    FIT_SUBTITLES_JS,
     GAME_REVEALED_SIZE,
     GAME_SIZE,
     SURFACE_FIELDS,
@@ -138,20 +140,42 @@ def test_a_reveal_without_a_picture_still_names_the_item() -> None:
     assert "<img" not in shown
 
 
+def texts(band: str) -> list[str]:
+    """What each zone of the subtitles holds as its text, the host's then the players'."""
+    return re.findall(r"<div data-fit[^>]*>(.*?)</div>", band)
+
+
 def test_the_subtitles_keep_their_room_before_anyone_speaks() -> None:
     empty = subtitles_html(LinesView(), SpeechView(True, None, ""))
 
-    assert "👤" not in empty and "🤖" not in empty
+    # Each zone is named before anything is said in it.
+    assert empty.count("🤖") == 1 and empty.count("👤") == 1
     # Two empty sides of the same height as full ones: the board never moves.
-    assert empty.count("height:2.8em") == 2
+    assert empty.count("height:56px") == 2
+
+
+def test_a_long_line_is_whole_in_a_box_the_page_fits_it_to() -> None:
+    long_line = "Monuments it is! " + "Watch the board and shout out your guesses. " * 6
+    band = subtitles_html(LinesView(host=long_line), None)
+
+    # Nothing of the text is cut by the server, and no line clamp hides its end.
+    assert html.escape(long_line, quote=False) in band
+    assert "line-clamp" not in band
+    # Each side is a box of the same height as a short line's, marked for the page's script,
+    # which shrinks the font until the text fits.
+    assert band.count("data-fit") == 2
+    assert band.count("height:56px") == 2
+    assert 'querySelectorAll("[data-fit]")' in FIT_SUBTITLES_JS
+    assert "scrollHeight > text.clientHeight" in FIT_SUBTITLES_JS
 
 
 def test_the_host_is_on_the_left_and_the_players_on_the_right() -> None:
     band = subtitles_html(LinesView(player="is it a <cat>?", host="Not quite!"), None)
 
-    assert "🤖 Not quite!" in band
-    assert "is it a &lt;cat&gt;? 👤" in band
-    assert band.index("🤖") < band.index("👤")
+    assert band.index("🤖") < band.index("Not quite!") < band.index("👤")
+    assert band.index("👤") < band.index("is it a &lt;cat&gt;?")
+    # The emoji name the zones from their top edge: they are not part of the lines.
+    assert texts(band) == ["Not quite!", "is it a &lt;cat&gt;?"]
     assert "text-align:right" in band[band.index("Not quite!") :]
 
 
@@ -162,7 +186,7 @@ def test_what_is_being_said_comes_ahead_of_the_last_line() -> None:
 
     assert "<em>a gira…</em>" in band
     assert "is it a cat?" not in band
-    assert "🤖" not in band
+    assert texts(band)[0] == ""  # the host has said nothing yet
 
 
 def test_no_countdown_without_a_running_clock() -> None:

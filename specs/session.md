@@ -71,6 +71,7 @@ The constructor works in this order. Each step that can fail on a missing key, e
 Onto the agent, before it starts:
 
 - **The output.** The body's `voice`: the robot's, the computer's spoken one, or, on a computer with no `tts` section, its text-only `say`. With no body at all, WICA Interaction's `TextVoice.say`. Setting it teaches the model the `<say>` tag.
+- **The celebration**, `build_celebrate(play_emotion, game.celebration_emotions)`, registered when the body's Commands include `play_emotion` ([commands.md](commands.md), "The celebration").
 - **The game's Commands**, from `build_commands(world, drawer, generate=...)` ([commands.md](commands.md)). `generate` is `generate_points` bound to the token read from the variable the config names and to `n_points`.
 - **The body's Commands**, whatever `commands()` returns.
 

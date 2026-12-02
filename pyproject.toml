@@ -14,7 +14,7 @@ dependencies = [
     "wica[gradio]",
     "asr-engine",
     "gradio>=6",
-    # The drawing generator (specs/drawing.md): FLUX through Hugging Face Inference, OpenCV's
+    # The drawing generator (specs/drawing.md): an image through Hugging Face Inference, OpenCV's
     # contour extraction (headless: no GUI dependencies), the resampling, the source image.
     "huggingface_hub>=2.5",
     "opencv-python-headless>=4.10",

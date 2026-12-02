@@ -11,9 +11,14 @@ from typing import Any
 
 import pytest
 from wica import World
+from wica.guards import ModelResponse, ProposedCommand, Retry
 
 from pictionagent import world as w
-from pictionagent.commands import build_commands
+from pictionagent.commands import (
+    announced_drawing,
+    build_celebrate,
+    build_commands,
+)
 from pictionagent.drawer import Drawer, Segment, segments_of
 from pictionagent.drawing_generator import GeneratedDrawing
 from pictionagent.world import DrawingStatus, GamePhase, GraceStatus, RoundOutcome
@@ -58,15 +63,44 @@ class Game:
     def phase_is(self, phase: GamePhase) -> None:
         wait_for(lambda: self.world.get(w.GAME_PHASE) == phase)
 
-    def open_and_generate(self, item: str = "giraffe") -> None:
+    def open(self) -> None:
         assert self("set_category", "animals").startswith("Category set to Animals.")
-        self("set_item", item)
-        assert self("generate_drawing").startswith("Generated a drawing of 4 points")
+
+    def begin(self, item: str = "giraffe") -> Any:
+        """Start drawing *item*; the running drawing's future."""
+        return self.start("draw_item", item)
+
+    def draw(self, item: str = "giraffe") -> str:
+        """Draw *item* to its end; the drawing's reply."""
+        return self.begin(item).result(5)
 
 
 @pytest.fixture
 def game(loop: asyncio.AbstractEventLoop, world: World) -> Iterator[Game]:
     yield Game(loop, world)
+
+
+class Gate:
+    """A generator that waits to be released, so a test can act while the picture is prepared."""
+
+    def __init__(self) -> None:
+        self.concepts: list[str] = []
+        self._release = threading.Event()
+
+    def __call__(self, concept: str) -> GeneratedDrawing:
+        self.concepts.append(concept)
+        assert self._release.wait(5), "the generator was never released"
+        return fixed_generate(concept)
+
+    def release(self) -> None:
+        self._release.set()
+
+
+@pytest.fixture
+def gate() -> Iterator[Gate]:
+    gate = Gate()
+    yield gate
+    gate.release()
 
 
 @pytest.fixture
@@ -80,10 +114,10 @@ def slow_game(loop: asyncio.AbstractEventLoop, world: World) -> Iterator[Game]:
 
 def test_a_guessed_round(slow_game: Game) -> None:
     game = slow_game
-    game.open_and_generate()
+    game.open()
     game.phase_is(GamePhase.CHOOSING)
 
-    drawing = game.start("start_drawing")
+    drawing = game.begin("giraffe")
     wait_for(lambda: len(game.segments) >= 1)
     game.phase_is(GamePhase.DRAWING)
 
@@ -102,9 +136,9 @@ def test_a_guessed_round(slow_game: Game) -> None:
 
 
 def test_a_revealed_round(game: Game) -> None:
-    game.open_and_generate()
+    game.open()
 
-    assert game("start_drawing").startswith("Drew all 4 segments.")
+    assert game.draw("giraffe").startswith("Drew all 4 segments.")
     assert game.world.get(w.DRAWING_STATUS) is DrawingStatus.DONE
     game.phase_is(GamePhase.DRAWING)
     assert game.segments == segments_of(SQUARE)
@@ -118,8 +152,8 @@ def test_a_revealed_round(game: Game) -> None:
 
 
 def test_a_second_round_keeps_the_category_and_starts_blank(game: Game) -> None:
-    game.open_and_generate()
-    game("start_drawing")
+    game.open()
+    game.draw("giraffe")
     game("end_round", "revealed")
     clears_before = game.clears
 
@@ -160,14 +194,11 @@ def test_each_reply_names_the_next_move_and_what_to_tell_the_players(
         )
     }
 
-    assert "set_item" in game("set_category", "Animals")
-    item = game("set_item", "giraffe")
-    assert "call generate_drawing" in item and "giraffe" not in item
-    generated = game("generate_drawing")
-    assert "tell the players the drawing is starting" in generated
-    assert "call start_drawing" in generated
-    drawn = game("start_drawing")
-    assert drawn.startswith("Drew all 4 segments.")
+    category = game("set_category", "Animals")
+    assert "call draw_item" in category
+    assert "a few words in the same response" in category
+    drawn = game("draw_item", "giraffe")
+    assert drawn.startswith("Drew all 4 segments.") and "giraffe" not in drawn
     assert "25 seconds left to guess" in drawn
     assert "start_grace_period(25)" in drawn
     up = game("start_grace_period", 0)
@@ -188,9 +219,7 @@ def test_start_round_is_refused_while_a_round_is_live(slow_game: Game) -> None:
     game("set_category", "Animals")
     assert "still in progress" in game("start_round")  # choosing
 
-    game("set_item", "cat")
-    game("generate_drawing")
-    drawing = game.start("start_drawing")
+    drawing = game.begin("cat")
     wait_for(lambda: len(game.segments) >= 1)
     assert "still in progress" in game("start_round")  # drawing
 
@@ -215,7 +244,7 @@ def test_end_round_refuses_an_unknown_outcome(game: Game) -> None:
 
 
 def test_end_round_is_first_writer_wins(game: Game) -> None:
-    game.open_and_generate()
+    game.open()
 
     assert game("end_round", "guessed").startswith("Round ended (guessed).")
     assert "already over" in game("end_round", "revealed")
@@ -224,8 +253,8 @@ def test_end_round_is_first_writer_wins(game: Game) -> None:
 
 def test_end_round_stops_a_running_drawing(slow_game: Game) -> None:
     game = slow_game
-    game.open_and_generate()
-    drawing = game.start("start_drawing")
+    game.open()
+    drawing = game.begin("giraffe")
     wait_for(lambda: len(game.segments) >= 1)
 
     game("end_round", "guessed")
@@ -236,8 +265,8 @@ def test_end_round_stops_a_running_drawing(slow_game: Game) -> None:
 
 
 def test_end_round_stops_a_running_countdown(game: Game) -> None:
-    game.open_and_generate()
-    game("start_drawing")
+    game.open()
+    game.draw("giraffe")
     grace = game.start("start_grace_period", 30)
     wait_for(lambda: game.world.get(w.GRACE_STATUS) is GraceStatus.RUNNING)
 
@@ -302,12 +331,7 @@ def test_a_countdown_says_when_it_ends_and_a_new_round_forgets_it(
 # --- The drawing ----------------------------------------------------------------------------------
 
 
-def test_generate_drawing_needs_an_item(game: Game) -> None:
-    assert "call set_item first" in game("generate_drawing")
-    assert game.world.get(w.DRAWING_STATUS) is None
-
-
-def test_generate_drawing_draws_the_stored_secret(
+def test_draw_item_records_the_secret_and_draws_its_picture(
     loop: asyncio.AbstractEventLoop, world: World
 ) -> None:
     concepts: list[str] = []
@@ -319,50 +343,155 @@ def test_generate_drawing_draws_the_stored_secret(
         return fixed_generate(concept)
 
     game = Game(loop, world, generate=generate)
-    game("set_item", "giraffe")
 
-    game("generate_drawing")
+    assert game("draw_item", "giraffe").startswith("Drew all 4 segments.")
 
+    assert world.get(w.SECRET_ITEM) == "giraffe"
     assert concepts == ["giraffe"]
     # Off the loop: the generator blocks for seconds and must not stall the agent.
     assert calling_threads[0].name != "MainThread"
     assert world.get(w.DRAWING_POINTS) == SQUARE
     assert world.get(w.DRAWING_IMAGE) is not None
-    assert world.get(w.DRAWING_STATUS) is DrawingStatus.READY
+    assert world.get(w.DRAWING_STATUS) is DrawingStatus.DONE
+    assert game.segments == segments_of(SQUARE)
 
 
-def test_a_failing_generator_is_a_sentence_and_leaves_no_drawing(
+def test_draw_item_needs_an_item(game: Game) -> None:
+    assert "No item given" in game("draw_item", "  ")
+    assert game.world.get(w.SECRET_ITEM) is None
+    assert game.world.get(w.DRAWING_STATUS) is None
+
+
+def test_the_round_is_still_opening_while_the_picture_is_prepared(
+    loop: asyncio.AbstractEventLoop, world: World, gate: Gate
+) -> None:
+    game = Game(loop, world, generate=gate)
+    game.open()
+
+    drawing = game.start("draw_item", "giraffe")
+    wait_for(lambda: world.get(w.DRAWING_STATUS) is DrawingStatus.GENERATING)
+
+    assert world.get(w.SECRET_ITEM) == "giraffe"
+    game.phase_is(GamePhase.CHOOSING)
+    assert game.segments == []
+    # A second call does not start a second picture.
+    assert "already being prepared" in game("draw_item", "cat")
+    assert world.get(w.SECRET_ITEM) == "giraffe"
+
+    gate.release()
+    assert drawing.result(5).startswith("Drew all 4 segments.")
+    assert gate.concepts == ["giraffe"]
+
+
+def test_a_failing_generator_is_a_sentence_and_the_host_can_draw_another_item(
     loop: asyncio.AbstractEventLoop, world: World
 ) -> None:
     def generate(concept: str) -> GeneratedDrawing:
-        raise ValueError("no traceable outline")
+        if concept == "giraffe":
+            raise ValueError("no traceable outline")
+        return fixed_generate(concept)
 
     game = Game(loop, world, generate=generate)
     game("set_category", "Animals")
-    game("set_item", "giraffe")
 
-    reply = game("generate_drawing")
+    reply = game("draw_item", "giraffe")
 
     assert "could not be generated" in reply
     assert "no traceable outline" in reply
+    assert "giraffe" not in reply
     assert world.get(w.DRAWING_POINTS) is None
     assert world.get(w.DRAWING_STATUS) is None
+    assert game.segments == []
     game.phase_is(GamePhase.CHOOSING)
 
+    assert game("draw_item", "cat").startswith("Drew all 4 segments.")
+    assert world.get(w.SECRET_ITEM) == "cat"
 
-def test_start_drawing_needs_a_ready_drawing(game: Game) -> None:
-    assert "generate_drawing first" in game("start_drawing")
 
-    game.open_and_generate()
-    game("start_drawing")
-    # Done, not ready: the same drawing is not replayed.
-    assert "generate_drawing first" in game("start_drawing")
+def test_a_round_ended_while_the_picture_is_prepared_is_not_drawn_into(
+    loop: asyncio.AbstractEventLoop, world: World, gate: Gate
+) -> None:
+    game = Game(loop, world, generate=gate)
+    game.open()
+    drawing = game.start("draw_item", "giraffe")
+    wait_for(lambda: world.get(w.DRAWING_STATUS) is DrawingStatus.GENERATING)
+
+    game("end_round", "cancelled")
+    gate.release()
+
+    assert "nothing was drawn" in drawing.result(5)
+    assert game.segments == []
+    assert world.get(w.DRAWING_POINTS) is None
+    game.phase_is(GamePhase.RESOLVED)
+
+
+def test_a_picture_arriving_in_the_next_round_is_not_drawn_into_it(
+    loop: asyncio.AbstractEventLoop, world: World, gate: Gate
+) -> None:
+    game = Game(loop, world, generate=gate)
+    game.open()
+    drawing = game.start("draw_item", "giraffe")
+    wait_for(lambda: world.get(w.DRAWING_STATUS) is DrawingStatus.GENERATING)
+
+    game("end_round", "cancelled")
+    game("start_round")
+    gate.release()
+
+    assert "nothing was drawn" in drawing.result(5)
+    assert game.segments == []
+    assert world.get(w.DRAWING_POINTS) is None
+    assert world.get(w.DRAWING_STATUS) is None
+    assert world.get(w.SECRET_ITEM) is None
+
+
+def test_a_round_is_drawn_once(game: Game) -> None:
+    game.open()
+    game("draw_item", "giraffe")
+
+    assert "already has its drawing" in game(
+        "draw_item", "cat"
+    )  # drawn, not yet resolved
+    game("end_round", "revealed")
+    assert "open a new one with start_round" in game("draw_item", "cat")
+
+    assert game.world.get(w.SECRET_ITEM) == "giraffe"
     assert len(game.segments) == 4
 
 
+def test_a_cancelled_draw_item_leaves_the_round_playable(
+    loop: asyncio.AbstractEventLoop, world: World, gate: Gate
+) -> None:
+    game = Game(loop, world, generate=gate)
+    game.open()
+    drawing = game.start("draw_item", "giraffe")
+    wait_for(lambda: world.get(w.DRAWING_STATUS) is DrawingStatus.GENERATING)
+
+    drawing.cancel()  # as WICA's cancel_command does: the Command's task is cancelled
+    wait_for(lambda: world.get(w.DRAWING_STATUS) is None)
+
+    gate.release()
+    assert game("draw_item", "cat").startswith("Drew all 4 segments.")
+    assert world.get(w.SECRET_ITEM) == "cat"
+
+
+def test_a_draw_item_cancelled_while_drawing_stops_the_drawing(
+    slow_game: Game,
+) -> None:
+    game = slow_game
+    game.open()
+    drawing = game.start("draw_item", "giraffe")
+    wait_for(lambda: len(game.segments) >= 1)
+
+    drawing.cancel()
+
+    wait_for(lambda: game.world.get(w.DRAWING_STATUS) is DrawingStatus.STOPPED)
+    game.phase_is(GamePhase.DRAWING)
+    assert len(game.segments) < 4
+
+
 def test_clear_drawing_resets_the_picture_and_leaves_the_round(game: Game) -> None:
-    game.open_and_generate()
-    game("start_drawing")
+    game.open()
+    game.draw("giraffe")
 
     assert game("clear_drawing") == "Drawing cleared."
 
@@ -386,9 +515,7 @@ def test_the_commands_take_only_game_arguments(game: Game) -> None:
     assert parameters == {
         "start_round": [],
         "set_category": ["category"],
-        "set_item": ["item"],
-        "generate_drawing": [],
-        "start_drawing": [],
+        "draw_item": ["item"],
         "stop_drawing": [],
         "start_grace_period": ["seconds"],
         "stop_grace_period": [],
@@ -396,3 +523,112 @@ def test_the_commands_take_only_game_arguments(game: Game) -> None:
         "clear_drawing": [],
     }
     assert all(fn.__doc__ for fn in game.commands.values())
+
+
+# --- The drawing is announced ---------------------------------------------------------------------
+
+
+def response(*commands: str, say: str = "") -> ModelResponse:
+    """A model response calling *commands*, saying *say* to the players (nothing when empty)."""
+    return ModelResponse(
+        text=f"<say>{say}</say>" if say else "",
+        commands=tuple(ProposedCommand(name, {}) for name in commands),
+        bound={},
+        outputs=(say,) if say else (),
+    )
+
+
+def test_preparing_the_drawing_without_a_word_is_sent_back() -> None:
+    guard = announced_drawing()
+
+    rejection = guard(response("draw_item"))
+
+    assert isinstance(rejection, Retry)
+    assert "add a few spoken words" in rejection.feedback
+    assert rejection.show_response  # the host repeats its tool calls: it must see them
+
+
+def test_an_announced_drawing_is_accepted() -> None:
+    guard = announced_drawing()
+
+    assert guard(response("draw_item", say="I've got one, watch the board!")) is None
+
+
+def test_only_the_response_preparing_the_drawing_must_speak() -> None:
+    guard = announced_drawing()
+
+    assert guard(response("set_category")) is None
+    assert guard(response("stop_drawing")) is None
+    assert guard(response()) is None
+
+
+def test_a_second_silent_response_is_accepted_so_the_round_goes_on() -> None:
+    guard = announced_drawing()
+    silent = response("draw_item")
+
+    assert isinstance(guard(silent), Retry)
+    assert guard(silent) is None
+    # The next round is held to the rule again.
+    assert isinstance(guard(silent), Retry)
+
+
+# --- The celebration ------------------------------------------------------------------------------
+
+
+class Body:
+    """A body's `play_emotion`: plays the names it knows, refuses the others, as the robot's does."""
+
+    def __init__(self, *known: str) -> None:
+        self.known = set(known)
+        self.played: list[str] = []
+
+    async def play_emotion(self, name: str) -> str:
+        if name not in self.known:
+            return f"play_emotion failed: unknown emotion {name!r}."
+        self.played.append(name)
+        return f"OK — played the {name!r} emotion."
+
+
+def test_celebrate_plays_one_of_the_configured_emotions() -> None:
+    body = Body("success1", "proud3", "sad1")
+    celebrate = build_celebrate(body.play_emotion, ["success1", "proud3"])
+
+    assert asyncio.run(celebrate()) == "OK — celebrated."
+
+    assert len(body.played) == 1
+    assert body.played[0] in {"success1", "proud3"}
+
+
+def test_celebrate_never_plays_the_same_emotion_twice_in_a_row() -> None:
+    body = Body("success1", "proud3")
+    celebrate = build_celebrate(body.play_emotion, ["success1", "proud3"])
+
+    for _ in range(20):
+        asyncio.run(celebrate())
+
+    assert all(a != b for a, b in zip(body.played, body.played[1:], strict=False))
+    assert set(body.played) == {"success1", "proud3"}
+
+
+def test_celebrate_skips_an_emotion_the_body_does_not_play() -> None:
+    body = Body("proud3")
+    celebrate = build_celebrate(body.play_emotion, ["nope1", "nope2", "proud3"])
+
+    for _ in range(5):
+        assert asyncio.run(celebrate()) == "OK — celebrated."
+
+    assert body.played == ["proud3"] * 5
+
+
+def test_celebrate_reports_the_body_s_reply_when_nothing_plays() -> None:
+    body = Body()
+    celebrate = build_celebrate(body.play_emotion, ["nope1"])
+
+    assert asyncio.run(celebrate()).startswith("play_emotion failed")
+
+
+def test_celebrate_takes_no_argument_so_the_host_picks_nothing() -> None:
+    celebrate = build_celebrate(Body().play_emotion, ["success1"])
+
+    assert list(inspect.signature(celebrate).parameters) == []
+    assert celebrate.__doc__

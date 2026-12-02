@@ -67,6 +67,7 @@ A file breaking one is refused by the loader, with a message naming the rule.
 | `segment_delay_ms` | number, 0 or more | `250` | The pace of each drawn segment ([drawing.md](drawing.md)) |
 | `n_points` | integer, 3 to 500 | `60` | How many points a drawing is resampled to |
 | `hf_token_env` | string | `"PICTIONAGENT_HF_TOKEN"` | The environment variable holding the Hugging Face token used to generate drawings |
+| `celebration_emotions` | list of non-empty strings, at least one | `["success1", "success2", "enthusiastic1", "enthusiastic2", "proud3"]` | The emotions `celebrate` picks from on a right guess, on a body that plays emotions ([commands.md](commands.md), "The celebration"). It is in this section because the robot's own is not this app's to extend |
 
 Every field has a default, so `{}` is a valid section. An unknown field is refused.
 
@@ -96,7 +97,7 @@ class PictionagentConfig:
 
 No key is ever stored in the file. Each section names the environment variable holding its key, as its owner prescribes, and the `game` section does the same for the drawing token. A missing variable surfaces when the session is built, as a line on the page's banner saying what to set ([session.md](session.md)).
 
-The drawing token is the one exception to "the session opens anyway" worth knowing: without it the session runs, but `generate_drawing` fails and no round can be played. The banner says so at start.
+The drawing token is the one exception to "the session opens anyway" worth knowing: without it the session runs, but `draw_item` cannot generate its picture and no round can be played. The banner says so at start.
 
 ## Open questions
 
