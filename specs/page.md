@@ -15,7 +15,7 @@ tests:
 
 ## Purpose
 
-What is on screen. One Gradio page serves the players and the person running the game: the game in the middle, the panels of whichever modules are on, and the debug panels.
+What is on screen. One Gradio page serves the players and the person running the game, in two tabs: **Game**, what the players look at, the drawing as large as the screen allows; and **Control**, the conversation, the panels of whichever modules are on, and the debug panels.
 
 The page is built in three layers, and only the last one knows Gradio:
 
@@ -31,15 +31,30 @@ So what the page shows is tested by driving the controller over fakes and callin
 
 ### The layout
 
-One page, top to bottom:
+One page, under the product's title, "Pictionagent", kept for the brand whatever room it takes; Gradio's footer and outer padding are trimmed, so the rest of the height goes to the board. Above the tabs, **the banner**, only when the session has `missing` lines: whichever tab is open, it is seen. Then two tabs, **Game** first and open on load.
 
-1. **The banner**, when the session has `missing` lines.
-2. **The speech panel**, when the session hears speech: the recogniser's status and the mute button, at the top so the mute is always in reach.
-3. **The game surface**, two columns, the left one sized to be no taller than the conversation (the canvas shown at 300 px, the reveal's picture below it):
-   - **Left: the round.** The canvas; above it the current category and the phase in plain words ("Drawing…", "10 seconds left to guess", "Round over"); once the round is resolved, the reveal next to the canvas: the picture the drawing was traced from and the item's name.
+#### The Game tab
+
+What the players need, and nothing that can show the secret before the round is over:
+
+1. **The top line**, one row: the round line (the current category, and under it the phase in plain words: "Drawing…", "10 seconds left to guess", "Round over"); then the text box and its Send button, so a typed game is played without leaving the tab; then the mute button when the session hears speech.
+2. **The board**, one row under it, as large as the window allows. The canvas is square and sized to the window's height as well as its width (no wider than the row, no taller than the window less the title, the tabs and the top line), so it stays on screen whole.
+   - Until the round is resolved, the canvas is alone and takes the whole row.
+   - Once it is resolved, the reveal appears next to it on the same row: the picture the drawing was traced from, the same size as the canvas, and the item's name under it. The row is then split in two equal halves, and both squares shrink just enough to leave the name on screen. A new round's first clear hides the reveal again.
+   - The reveal is drawn as HTML (the picture inlined as a data URI), not as a Gradio image, so that the two squares match.
+
+#### The Control tab
+
+The page as it was before the tabs, for the person running the game, top to bottom:
+
+1. **The speech panel**, when the session hears speech: the recogniser's status and the mute button.
+2. **The game surface**, two columns, the left one sized to be no taller than the conversation (the canvas shown at 300 px, the reveal's picture below it):
+   - **Left: the round.** The round line, the canvas, and once the round is resolved the picture and the item's name.
    - **Right: the conversation.** WICA's transcript panel: what the players said, and each of the host's reactions with its spoken lines, its private text and its Commands. Below it a text box and a Send button. Typing always works, whatever the modules.
-4. **The body panel**, for a robot.
-5. **The debug panels**, behind a checkbox.
+3. **The body panel**, for a robot.
+4. **The debug panels**, behind a checkbox.
+
+The two tabs show the same snapshot: a surface the two share (the round line, the canvas, the mute label) is rendered once and sent to both. Both tabs render their children on load, so the one not open is up to date when it is opened.
 
 ### The view
 
@@ -81,14 +96,15 @@ class GameView:
 | Function | Input | Output |
 |---|---|---|
 | `banner_markdown` | `missing` | The warning block, or nothing |
-| `canvas_svg` | `segments` | The segment list as inline SVG in the 512×512 space, scaled to the column |
-| `round_markdown` | `category`, `phase`, `outcome` | The category and the phase in plain words |
-| `reveal_view` | `reveal` | The image and the item's name, or nothing |
+| `canvas_svg` | `segments`, a size | The segment list as inline SVG in the 512×512 space, scaled to the column and capped at the size: 300 px on the Control tab, the window's height on the Game tab |
+| `round_markdown` | `category`, `phase`, `outcome` | The category, and under it the phase in plain words. Idle reads "Choose a category to start a round.": the host may greet first, or the players |
+| `reveal_view` | `reveal` | The image and the item's name, or nothing (the Control tab) |
+| `reveal_html` | `reveal` | The picture as a square the size of the Game tab's canvas and the item's name under it, or nothing; the Game tab shows its column only when there is something |
 | `speech_markdown` | `SpeechView` | The recogniser's status, the mic's health, the partial text; when muted, that the host hears nothing until unmuted |
 | `mute_label` | `SpeechView` | The mute button's label: "Mute microphone", or "Unmute microphone" when muted |
 | `body_markdown` | `BodyView` | The body's status line |
 
-`render(view)` turns one `GameView` into every surface's content (`Surfaces`), and `changed(new, old)` says which differ from what a browser tab last received, kept per tab in a `gr.State`: the canvas and the reveal by `RoundView.version`, the others by their text. A timer tick sends only those, skipping the rest. Text from the session (a banner line, a category, what was heard) is escaped for Markdown, quotes left as they are.
+`render(view)` turns one `GameView` into every surface's content (`Surfaces`), and `changed(new, old)` says which differ from what a browser tab last received, kept per tab in a `gr.State`: the canvases and the reveals by `RoundView.version`, the others by their text. A timer tick sends only those, skipping the rest. Text from the session (a banner line, a category, what was heard) is escaped for Markdown, quotes left as they are.
 
 ### The conversation (`conversation.py`)
 
@@ -124,7 +140,7 @@ Drawn only when the capability is there ([capabilities.md](capabilities.md)):
 
 ### The mute button
 
-In the Speech panel, at the top of the page, one button mutes and unmutes the microphone. A click is a single call, `controller.set_muted(...)` with the opposite of the snapshot's `muted`, and the handler returns the new label and status so the click shows at once.
+In the Speech panel of the Control tab, and in the Game tab's controls, a button mutes and unmutes the microphone; the two are the same button twice. A click is a single call, `controller.set_muted(...)` with the opposite of the snapshot's `muted`, and the handler returns the new label and status so the click shows at once.
 
 The mute is the session's, so the button's label and the panel's status come from the snapshot like every other surface: a tab where the button was not clicked catches up on its next tick. A stopped microphone is reported ahead of the mute.
 
@@ -135,7 +151,7 @@ Behind a "Show debug panels" checkbox, off by default, are two of WICA's own Gra
 - the World state, live, `secret_item` included;
 - the last reaction's prompt and instrumentation.
 
-They show the secret. The checkbox is the line between the players' view and the operator's; whoever runs the game on a shared screen leaves it off.
+They show the secret. The Game tab is the players' view; the checkbox, on the Control tab, is a second line between it and the operator's, and whoever runs the game on a shared screen leaves it off.
 
 ### What is not ours to test
 
@@ -144,6 +160,7 @@ WICA's transcript and debug panels are Gradio components with their own timers; 
 ## Open questions
 
 - **Private text naming the secret.** The instruction in the game rules is a mitigation, not a guarantee. If play shows the host slipping, the conversation needs a way to hide private text, which WICA's transcript does not offer today.
-- **A separate players' screen.** One page relies on redaction and on the operator leaving the debug toggle off. A second, read-only page for the players (the game surface alone) would remove that reliance. Deferred until the game is played in front of people.
+- **A separate players' screen.** The Game tab is the players' view, but on the same page as the Control tab. A second, read-only page (its own URL, the Game tab alone) would keep the players from reaching the Control tab at all. Deferred until the game is played in front of people.
+- **The host's line as a subtitle.** The Game tab could show what the host last said under the board, for players who cannot hear it. The snapshot does not carry it today; it would come from the transcript.
 - **Smoother drawing.** Segments arrive in the browser in batches at the timer's rate. Animating them in the browser would look better; the board's segment list is already what such a canvas would consume.
 - **Editing the config on the page.** There is no Setup or Secrets tab: the config is a file and the keys are environment variables ([app.md](app.md)). To add later if wanted.

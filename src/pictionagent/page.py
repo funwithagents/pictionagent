@@ -12,7 +12,9 @@ Nothing here reads a session's parts directly: everything goes through ``GameCon
 
 from __future__ import annotations
 
+import base64
 import html
+import io
 from dataclasses import dataclass
 from typing import Any
 
@@ -32,6 +34,18 @@ CONVERSATION_HEIGHT = 520
 # On screen the canvas and the reveal's picture stack in one column no taller than the conversation.
 CANVAS_DISPLAY_PX = 300
 REVEAL_HEIGHT = 180
+# On the Game tab the canvas and the reveal are squares as large as the row allows, and short
+# enough that the title, the tabs and the top line stay on screen with them.
+GAME_SIZE = "min(100%, calc(100vh - 235px))"
+# Once revealed, both squares leave room under them for the item's name.
+GAME_REVEALED_SIZE = "min(100%, calc(100vh - 280px))"
+# The page's own styles: Gradio's padding and footer trimmed, so the Game tab's board gets the
+# height. Inline in the page so that it carries them wherever it is launched.
+PAGE_STYLE = """<style>
+footer { display: none !important; }
+.gradio-container { padding-top: 0 !important; padding-bottom: 0 !important; }
+.gradio-container > .main, .gradio-container .contain { padding-top: 0 !important; }
+</style>"""
 
 # --- Render functions -----------------------------------------------------------------------------
 
@@ -46,15 +60,19 @@ def banner_markdown(missing: tuple[str, ...] | list[str]) -> str:
     )
 
 
-def canvas_svg(segments: tuple[Segment, ...] | list[Segment]) -> str:
-    """The drawing as inline SVG in the generator's 512x512 space, scaled to its column."""
+def canvas_svg(
+    segments: tuple[Segment, ...] | list[Segment],
+    max_size: str = f"{CANVAS_DISPLAY_PX}px",
+) -> str:
+    """The drawing as inline SVG in the generator's 512x512 space, scaled to its column and no
+    larger than *max_size* (a CSS length): 300 px on the Control tab, ``GAME_SIZE`` on the Game tab."""
     lines = "".join(
         f'<line x1="{a.x:.1f}" y1="{a.y:.1f}" x2="{b.x:.1f}" y2="{b.y:.1f}"/>'
         for a, b in segments
     )
     return (
         f'<svg viewBox="0 0 {CANVAS_SIZE} {CANVAS_SIZE}" xmlns="http://www.w3.org/2000/svg" '
-        f'style="width:100%;max-width:{CANVAS_DISPLAY_PX}px;aspect-ratio:1;background:#fff;'
+        f'style="display:block;margin:0 auto;width:{max_size};aspect-ratio:1;background:#fff;'
         'border:1px solid #ccc;border-radius:8px">'
         '<g stroke="#111" stroke-width="4" stroke-linecap="round" fill="none">'
         f"{lines}</g></svg>"
@@ -62,7 +80,7 @@ def canvas_svg(segments: tuple[Segment, ...] | list[Segment]) -> str:
 
 
 _PHASE_WORDS: dict[GamePhase, str] = {
-    GamePhase.IDLE: "Say hello to start a game.",
+    GamePhase.IDLE: "Choose a category to start a round.",
     GamePhase.CHOOSING: "The host is choosing what to draw…",
     GamePhase.DRAWING: "Drawing… guess what it is!",
     GamePhase.GRACE: "The drawing is done: last chance to guess!",
@@ -86,7 +104,8 @@ def round_markdown(
         if category
         else "_No category yet_"
     )
-    return f"{chosen} · {where}"
+    # Two lines: the category, then where the round is.
+    return f"{chosen}  \n{where}"
 
 
 def reveal_view(reveal: Reveal | None) -> tuple[str, Image.Image | None]:
@@ -95,6 +114,42 @@ def reveal_view(reveal: Reveal | None) -> tuple[str, Image.Image | None]:
         return "", None
     name = html.escape(reveal.item, quote=False) if reveal.item else "?"
     return f"### It was: **{name}**", reveal.image
+
+
+_encoded: tuple[Image.Image, str] | None = None
+
+
+def _data_uri(image: Image.Image) -> str:
+    """*image* as a PNG data URI, the last one kept so that re-rendering the same reveal on every
+    tick does not encode it again."""
+    global _encoded
+    if _encoded is not None and _encoded[0] is image:
+        return _encoded[1]
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    uri = "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+    _encoded = (image, uri)
+    return uri
+
+
+def reveal_html(reveal: Reveal | None) -> str:
+    """The Game tab's reveal: the picture as a square the size of the canvas beside it, and the
+    item's name under it. Nothing before the round is resolved."""
+    if reveal is None:
+        return ""
+    name = html.escape(reveal.item, quote=True) if reveal.item else "?"
+    picture = (
+        f'<img src="{_data_uri(reveal.image)}" alt="{name}" '
+        f'style="display:block;margin:0 auto;width:{GAME_REVEALED_SIZE};aspect-ratio:1;'
+        'object-fit:contain;background:#fff;border:1px solid #ccc;border-radius:8px"/>'
+        if reveal.image is not None
+        else ""
+    )
+    return (
+        f'<figure style="margin:0">{picture}'
+        f'<figcaption style="text-align:center;font-size:1.6em;margin-top:0.4em">'
+        f"It was: <strong>{name}</strong></figcaption></figure>"
+    )
 
 
 def speech_markdown(speech: SpeechView) -> str:
@@ -138,6 +193,8 @@ class Surfaces:
     reveal_image: Image.Image | None = None
     speech: str = ""
     mute_label: str = ""
+    game_canvas: str = ""
+    game_reveal: str = ""
     round_version: int = -1
 
 
@@ -153,6 +210,11 @@ def render(view: GameView) -> Surfaces:
         reveal_image=reveal_image,
         speech=speech_markdown(view.speech) if view.speech is not None else "",
         mute_label=mute_label(view.speech) if view.speech is not None else "",
+        game_canvas=canvas_svg(
+            current.segments,
+            GAME_SIZE if current.reveal is None else GAME_REVEALED_SIZE,
+        ),
+        game_reveal=reveal_html(current.reveal),
         round_version=current.version,
     )
 
@@ -166,7 +228,11 @@ SURFACE_FIELDS = (
     "reveal_image",
     "speech",
     "mute_label",
+    "game_canvas",
+    "game_reveal",
 )
+# The surfaces that change only with the round, compared by its version.
+ROUND_SURFACES = ("canvas", "reveal_text", "reveal_image", "game_canvas", "game_reveal")
 
 UNCHANGED = object()
 
@@ -179,7 +245,7 @@ def changed(new: Surfaces, old: Surfaces | None) -> list[Any]:
         value = getattr(new, name)
         if old is None:
             values.append(value)
-        elif name in ("canvas", "reveal_text", "reveal_image"):
+        elif name in ROUND_SURFACES:
             values.append(
                 value if new.round_version != old.round_version else UNCHANGED
             )
@@ -191,115 +257,167 @@ def changed(new: Surfaces, old: Surfaces | None) -> list[Any]:
 # --- The Blocks -----------------------------------------------------------------------------------
 
 
-def _skip(values: list[Any]) -> list[Any]:
-    return [gr.skip() if value is UNCHANGED else value for value in values]
-
-
 def build_page(controller: GameController) -> gr.Blocks:
-    """The game's page over *controller* (specs/page.md, "The layout")."""
+    """The game's page over *controller* (specs/page.md, "The layout"): the banner above two tabs,
+    Game open on load, Control the page for whoever runs the game."""
     caps = controller.capabilities
     first = render(controller.snapshot())
 
     with gr.Blocks(title=TITLE) as page:
+        gr.HTML(PAGE_STYLE, padding=False)
         gr.Markdown(f"# {TITLE}")
-        banner = gr.Markdown(first.banner)
+        banner = gr.Markdown(first.banner, visible=bool(first.banner))
 
-        # The mute is at the top, in reach whatever the page is scrolled to.
-        with gr.Row(visible=caps.hears_speech):
-            speech = gr.Markdown(first.speech)
-            mute = gr.Button(first.mute_label or "Mute microphone", scale=0)
-
-        with gr.Row(equal_height=False):
-            with gr.Column(scale=1):
-                round_line = gr.Markdown(first.round)
-                canvas = gr.HTML(first.canvas)
-                reveal_text = gr.Markdown(first.reveal_text)
-                reveal_image = gr.Image(
-                    value=first.reveal_image,
-                    type="pil",
-                    label="What it was",
-                    interactive=False,
-                    height=REVEAL_HEIGHT,
-                )
-            with gr.Column(scale=1):
-                if controller.transcript is not None:
-                    conversation_panel(
-                        controller.transcript, height=CONVERSATION_HEIGHT
-                    )
-                else:
-                    gr.Markdown("_No host: the agent could not start._")
-                with gr.Row():
-                    message = gr.Textbox(
+        with gr.Tabs(selected="game"):
+            # Rendered on load, so the tab not open is up to date when it is opened.
+            with gr.Tab("Game", id="game", render_children=True):
+                # One line above the board: where the round is, and the controls.
+                with gr.Row(equal_height=True):
+                    game_round = gr.Markdown(first.round, min_width=320)
+                    game_message = gr.Textbox(
                         placeholder="Type to the host: a category, a guess…",
                         show_label=False,
-                        scale=5,
+                        lines=1,
+                        max_lines=1,
+                        scale=2,
+                        container=False,
                     )
-                    send = gr.Button("Send", variant="primary", scale=1)
+                    game_send = gr.Button(
+                        "Send", variant="primary", scale=0, min_width=90, size="md"
+                    )
+                    game_mute = gr.Button(
+                        first.mute_label or "Mute microphone",
+                        scale=0,
+                        min_width=190,
+                        size="md",
+                        visible=caps.hears_speech,
+                    )
+                with gr.Row(equal_height=False):
+                    with gr.Column(scale=1):
+                        game_canvas = gr.HTML(first.game_canvas)
+                    # Hidden until the round is resolved: the canvas then takes the whole row.
+                    with gr.Column(
+                        scale=1, visible=bool(first.game_reveal)
+                    ) as reveal_column:
+                        game_reveal = gr.HTML(first.game_reveal)
 
-        body_image: gr.Image | None = None
-        body_status: gr.Markdown | None = None
-        # The robot's view; the computer shows nothing of its own in v1 (no camera without hand signs).
-        if caps.body == "reachy":
-            with gr.Row(equal_height=False):
-                body_image = gr.Image(
-                    type="numpy",
-                    label="What the body sees",
-                    interactive=False,
-                    height=240,
+            with gr.Tab("Control", id="control", render_children=True):
+                with gr.Row(visible=caps.hears_speech):
+                    speech = gr.Markdown(first.speech)
+                    mute = gr.Button(first.mute_label or "Mute microphone", scale=0)
+
+                with gr.Row(equal_height=False):
+                    with gr.Column(scale=1):
+                        round_line = gr.Markdown(first.round)
+                        canvas = gr.HTML(first.canvas)
+                        reveal_text = gr.Markdown(first.reveal_text)
+                        reveal_image = gr.Image(
+                            value=first.reveal_image,
+                            type="pil",
+                            label="What it was",
+                            interactive=False,
+                            height=REVEAL_HEIGHT,
+                        )
+                    with gr.Column(scale=1):
+                        if controller.transcript is not None:
+                            conversation_panel(
+                                controller.transcript, height=CONVERSATION_HEIGHT
+                            )
+                        else:
+                            gr.Markdown("_No host: the agent could not start._")
+                        with gr.Row():
+                            message = gr.Textbox(
+                                placeholder="Type to the host: a category, a guess…",
+                                show_label=False,
+                                scale=5,
+                            )
+                            send = gr.Button("Send", variant="primary", scale=1)
+
+                body_image: gr.Image | None = None
+                body_status: gr.Markdown | None = None
+                # The robot's view; the computer shows nothing of its own in v1 (no camera without hand signs).
+                if caps.body == "reachy":
+                    with gr.Row(equal_height=False):
+                        body_image = gr.Image(
+                            type="numpy",
+                            label="What the body sees",
+                            interactive=False,
+                            height=240,
+                        )
+                        body_status = gr.Markdown("")
+
+                show_debug = gr.Checkbox(
+                    label="Show debug panels (they show the secret)", value=False
                 )
-                body_status = gr.Markdown("")
-
-        show_debug = gr.Checkbox(
-            label="Show debug panels (they show the secret)", value=False
-        )
-        with gr.Row(visible=False, equal_height=False) as debug_panels:
-            with gr.Column():
-                gr.Markdown("### World state")
-                if controller.world is not None:
-                    world_state_panel(controller.world)
-            with gr.Column():
-                gr.Markdown("### Reactions")
-                if controller.reactions is not None:
-                    reaction_panel(controller.reactions)
+                with gr.Row(visible=False, equal_height=False) as debug_panels:
+                    with gr.Column():
+                        gr.Markdown("### World state")
+                        if controller.world is not None:
+                            world_state_panel(controller.world)
+                    with gr.Column():
+                        gr.Markdown("### Reactions")
+                        if controller.reactions is not None:
+                            reaction_panel(controller.reactions)
 
         last = gr.State(None)
+
+        # Every widget showing each surface, in `SURFACE_FIELDS` order; the reveal's column follows
+        # its content, shown only when there is something to reveal.
+        shown_in: dict[str, list[tuple[Any, Any]]] = {
+            "banner": [
+                (banner, lambda value: gr.update(value=value, visible=bool(value)))
+            ],
+            "round": [(round_line, None), (game_round, None)],
+            "canvas": [(canvas, None)],
+            "reveal_text": [(reveal_text, None)],
+            "reveal_image": [(reveal_image, None)],
+            "speech": [(speech, None)],
+            "mute_label": [(mute, None), (game_mute, None)],
+            "game_canvas": [(game_canvas, None)],
+            "game_reveal": [
+                (game_reveal, None),
+                (reveal_column, lambda value: gr.update(visible=bool(value))),
+            ],
+        }
+        outputs = [widget for name in SURFACE_FIELDS for widget, _ in shown_in[name]]
 
         def on_send(text: str) -> str:
             controller.submit_utterance(text)
             return ""
 
-        def on_mute() -> tuple[str, str]:
+        def on_mute() -> tuple[str, str, str]:
             heard = controller.snapshot().speech
             if heard is not None:
                 controller.set_muted(not heard.muted)
             now = render(controller.snapshot())
-            return now.mute_label, now.speech
+            return now.mute_label, now.mute_label, now.speech
 
         def tick(previous: Surfaces | None) -> list[Any]:
             surfaces = render(controller.snapshot())
-            return [*_skip(changed(surfaces, previous)), surfaces]
+            updates: list[Any] = []
+            for name, value in zip(
+                SURFACE_FIELDS, changed(surfaces, previous), strict=True
+            ):
+                for _widget, convert in shown_in[name]:
+                    if value is UNCHANGED:
+                        updates.append(gr.skip())
+                    else:
+                        updates.append(convert(value) if convert else value)
+            return [*updates, surfaces]
 
-        outputs = [
-            banner,
-            round_line,
-            canvas,
-            reveal_text,
-            reveal_image,
-            speech,
-            mute,
-            last,
-        ]
         # Gradio's dynamic event methods are not in its stubs, hence the narrow ignores.
-        send.click(on_send, inputs=message, outputs=message)  # pyright: ignore[reportAttributeAccessIssue]
-        message.submit(on_send, inputs=message, outputs=message)  # pyright: ignore[reportAttributeAccessIssue]
-        mute.click(on_mute, outputs=[mute, speech])  # pyright: ignore[reportAttributeAccessIssue]
+        for box, button in ((message, send), (game_message, game_send)):
+            button.click(on_send, inputs=box, outputs=box)  # pyright: ignore[reportAttributeAccessIssue]
+            box.submit(on_send, inputs=box, outputs=box)  # pyright: ignore[reportAttributeAccessIssue]
+        for button in (mute, game_mute):
+            button.click(on_mute, outputs=[mute, game_mute, speech])  # pyright: ignore[reportAttributeAccessIssue]
         show_debug.change(  # pyright: ignore[reportAttributeAccessIssue]
             lambda show: gr.update(visible=show),
             inputs=show_debug,
             outputs=debug_panels,
         )
         gr.Timer(REFRESH_S).tick(  # pyright: ignore[reportAttributeAccessIssue]
-            tick, inputs=last, outputs=outputs, show_progress="hidden"
+            tick, inputs=last, outputs=[*outputs, last], show_progress="hidden"
         )
 
         if body_image is not None and body_status is not None:

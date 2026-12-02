@@ -19,6 +19,7 @@ Implementation plans for Pictionagent — each plan turns a settled part of a sp
 | [202612011510_a-talkative-host-and-a-slower-round.md](202612011510_a-talkative-host-and-a-slower-round.md) | The host says what it does at each move; a 15-second drawing and an announced 20-second countdown | Done |
 | [202612011531_the-robot-celebrates-a-right-guess.md](202612011531_the-robot-celebrates-a-right-guess.md) | The robot always celebrates a right guess with an emotion, in the turn after announcing it | Done |
 | [202612011626_continuous-integration.md](202612011626_continuous-integration.md) | The CI workflow: the static gate, the fast tier on three platforms, the end-to-end tier's three setups | In progress |
+| [202612021000_game-and-control-tabs.md](202612021000_game-and-control-tabs.md) | A Game tab, open on load, with the drawing as large as the window and the reveal beside it; the page as it was in a Control tab | Done |
 | _(add plans here — see [_plan-template.md](_plan-template.md))_ | | |
 
 ## Status legend
