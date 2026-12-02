@@ -157,7 +157,8 @@ def test_a_robot_that_acts_celebrates_every_right_guess() -> None:
     )
 
     assert "Celebrate every right guess" in acting
-    assert '`end_round("guessed")`, and write a `<next>` note to celebrate' in acting
+    assert "stop what is running and play your happy emotion, without a word" in acting
+    assert "once your emotion has played: say the guess is right" in acting
     assert "Never answer an ordinary wrong guess with one" in acting
     assert "Celebrate every right guess" not in still
 
@@ -229,7 +230,7 @@ def test_the_rules_ask_for_a_line_with_every_move() -> None:
 
     assert "every move you make comes with a short line in the same response" in rules
     assert "that the drawing is coming" in rules
-    assert "Do both in one response whenever you can" in rules
+    assert "Do the first two in one response whenever you can" in rules
     assert "when the countdown starts" in rules
 
 
@@ -240,12 +241,21 @@ def test_the_countdown_is_announced_with_its_length() -> None:
     assert "20 seconds left to guess" in prompt
 
 
+def test_no_game_starts_before_a_player_asks() -> None:
+    rules = fragment("game_rules")
+
+    assert "none starts until a player asks for one" in rules
+    assert "then simply chat" in rules
+    assert "Do not list the categories or push the game again" in rules
+    assert "once a round is on, you drive it" in rules
+
+
 def test_the_rules_keep_the_secret_out_of_every_word() -> None:
     rules = fragment("game_rules")
 
     assert "never write it anywhere in your response" in rules
     assert "private thoughts" in rules
-    assert "goes into `draw_item`, and nowhere else" in rules
+    assert "goes into `prepare_drawing`, and nowhere else" in rules
 
 
 def test_the_default_character_says_nothing_about_rules_or_commands() -> None:

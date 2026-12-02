@@ -124,7 +124,7 @@ The conversation is WICA's own transcript (`TranscriptLog` and its panel), which
 | Entry | Shown as |
 |---|---|
 | `player_utterance` | The utterance, as the players' side of the conversation |
-| A `draw_item` execution | `draw_item(item=«hidden»)`, whatever its state |
+| A `prepare_drawing` execution | `prepare_drawing(item=«hidden»)`, whatever its state |
 | Any other Command execution, any body input | WICA's default, or the body's own label for its entries |
 
 For the Game tab's subtitles, `LastLines` keeps the last line each side said: the last non-empty `player_utterance`, followed by a World listener; and the text of the last output Command (`is_output`), from the agent's `on_agent_command` event, which carries the whole line. It is written from the session's loop and read from the page's threads, so it is thread-safe. The controller builds it over the agent and fills `GameView.lines` from it.
@@ -133,13 +133,13 @@ For the Game tab's subtitles, `LastLines` keeps the last line each side said: th
 
 The secret is kept off the players' view by **redaction**, in two places:
 
-- **In the conversation**, `draw_item`'s argument is hidden. The Command still shows, so the players see that the host has chosen something. Two things do it: `mask_secret` subscribes to the agent's instrumentation events before the transcript does and replaces the argument in the copy every later subscriber receives, which WICA allows without touching what the Command itself gets; and the display hook hides it again on every later state of the Command. Without the first, the transcript would draw the raw argument when the Command starts. None of `draw_item`'s replies repeats the item, since the transcript shows each result in clear.
+- **In the conversation**, `prepare_drawing`'s argument is hidden. The Command still shows, so the players see that the host has chosen something. Two things do it: `mask_secret` subscribes to the agent's instrumentation events before the transcript does and replaces the argument in the copy every later subscriber receives, which WICA allows without touching what the Command itself gets; and the display hook hides it again on every later state of the Command. Without the first, the transcript would draw the raw argument when the Command starts. None of `prepare_drawing`'s replies repeats the item, since the transcript shows each result in clear.
 - **On the board**, the item and the image are revealed only once `round_outcome` is set, and are read at that moment. Before that, `reveal` is `None`.
 
 What redaction does not cover:
 
 - **The host's spoken lines**, in the conversation and in the subtitles. That is the host's to guard: it is taught never to say the item ([game.md](game.md)).
-- **The host's private text.** The transcript shows what the model writes outside its `<say>` tag, and there is no hook on it. The game rules therefore tell the host never to write the item anywhere in its response, private text included, and to pass it to `draw_item` only.
+- **The host's private text.** The transcript shows what the model writes outside its `<say>` tag, and there is no hook on it. The game rules therefore tell the host never to write the item anywhere in its response, private text included, and to pass it to `prepare_drawing` only.
 - **The debug panels**, which are unredacted by design (below).
 
 ### The module panels

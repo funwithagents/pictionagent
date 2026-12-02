@@ -20,9 +20,10 @@ Implementation plans for Pictionagent — each plan turns a settled part of a sp
 | [202612011531_the-robot-celebrates-a-right-guess.md](202612011531_the-robot-celebrates-a-right-guess.md) | The robot always celebrates a right guess with an emotion, in the turn after announcing it | Done |
 | [202612011626_continuous-integration.md](202612011626_continuous-integration.md) | The CI workflow: the static gate, the fast tier on three platforms, the end-to-end tier's three setups | In progress |
 | [202612021000_game-and-control-tabs.md](202612021000_game-and-control-tabs.md) | A Game tab, open on load, with the drawing as large as the window and the reveal beside it; the page as it was in a Control tab | Done |
-| [202612021700_subtitles-on-the-board.md](202612021700_subtitles-on-the-board.md) | Subtitles under the Game tab's board (the host's last line, what the players are saying or last said) and the grace countdown in the canvas's corner | Done |
 | [202612021500_a-faster-image-and-a-whole-outline.md](202612021500_a-faster-image-and-a-whole-outline.md) | The generator on Z-Image-Turbo with a prompt for an isolable subject; the outline traced from the subject's filled silhouette | Done |
+| [202612021700_subtitles-on-the-board.md](202612021700_subtitles-on-the-board.md) | Subtitles under the Game tab's board (the host's last line, what the players are saying or last said) and the grace countdown in the canvas's corner | Done |
 | [202612021700_one-move-to-the-drawing.md](202612021700_one-move-to-the-drawing.md) | One `draw_item` Command from the secret to the picture, issued with the category in one response: two reasoning steps fewer before the first line | Done |
+| [202612021900_the-drawing-after-its-announcement.md](202612021900_the-drawing-after-its-announcement.md) | `draw_item` split into `prepare_drawing` and `start_drawing` so the announcement is heard first; a right guess stopped and reacted to before the words; short answers to wrong guesses | Done |
 | _(add plans here — see [_plan-template.md](_plan-template.md))_ | | |
 
 ## Status legend

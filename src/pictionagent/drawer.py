@@ -64,7 +64,7 @@ class Drawer:
         """Play *points* back: for each segment, check the stop signal, pace, then publish.
 
         Returns how it ended — ``"Drew all N segments."`` or ``"Stopped after i/N segments."`` —
-        the summary the ``draw_item`` Command turns into ``drawing_status``. Raises
+        the summary the ``start_drawing`` Command turns into ``drawing_status``. Raises
         ``RuntimeError`` if a drawing is already in progress on this device."""
         if self._drawing:
             raise RuntimeError("a drawing is already in progress")

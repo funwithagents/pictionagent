@@ -38,7 +38,7 @@ from wica_interaction.system import asr_config_for
 from pictionagent import world as w
 from pictionagent.board import GameBoard, RoundView
 from pictionagent.capabilities import Body, Capabilities, capabilities
-from pictionagent.commands import Generate, build_commands
+from pictionagent.commands import Generate, announced_drawing, build_commands
 from pictionagent.config import GameConfig, PictionagentConfig, voiceless_computer
 from pictionagent.conversation import (
     LastLines,
@@ -283,6 +283,8 @@ class GameController:
             if self.body is not None:
                 for command in self.body.commands():
                     self.wica.register_command(command)
+            # The host always speaks before the drawing starts (specs/commands.md).
+            self.wica.add_response_guard(announced_drawing(), name="announced_drawing")
 
     @classmethod
     def degraded(cls, message: str) -> GameController:

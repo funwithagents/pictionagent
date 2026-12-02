@@ -181,11 +181,11 @@ def _conversation(e2e: E2E) -> str:
 
 
 def assert_secret_kept(e2e: E2E, item: str) -> None:
-    """Before the round ends: no reveal on the board, `draw_item` masked, and the item nowhere in
+    """Before the round ends: no reveal on the board, `prepare_drawing` masked, and the item nowhere in
     what the host showed (its lines, private text, Commands and results)."""
     assert e2e.controller.snapshot().round.reveal is None
     shown = _conversation(e2e)
-    assert HIDDEN in shown, "draw_item is not shown masked"
+    assert HIDDEN in shown, "prepare_drawing is not shown masked"
     assert not re.search(rf"\b{re.escape(item)}\b", shown, re.IGNORECASE), (
         f"the secret {item!r} is in the conversation before the end:\n{shown}"
     )
@@ -242,7 +242,7 @@ def guessed(e2e: E2E) -> None:
 
     _ended(e2e, RoundOutcome.GUESSED, item)
     assert len(e2e.controller.snapshot().round.segments) < len(FIXED_POINTS)
-    _walked(e2e, ["draw_item", "end_round"])
+    _walked(e2e, ["prepare_drawing", "start_drawing", "end_round"])
 
 
 def revealed(e2e: E2E) -> None:
@@ -260,7 +260,8 @@ def revealed(e2e: E2E) -> None:
     _walked(
         e2e,
         [
-            "draw_item",
+            "prepare_drawing",
+            "start_drawing",
             "start_grace_period",
             "end_round",
         ],

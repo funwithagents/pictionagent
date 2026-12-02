@@ -21,14 +21,14 @@ In a WICA app the game engine is the agent plus what its prompt teaches it. So t
 
 The host drives the whole game. The players never need to know a protocol: the only thing coming in is what they say or type, and the host reads its meaning from where the round is.
 
-1. **Settle the category.** When a player says something meaning "let's play", the host offers the categories, or offers to keep the current one. It records the choice with `set_category`. If the players don't care, it picks one.
-2. **Pick the item and draw it.** The host freely invents a concrete item in the category and passes it to `draw_item`. That one Command records it as the host's secret until the round ends, turns it into a list of points, and plays them back segment by segment: the drawing appears progressively on the canvas, with no further move of the host. The picture cannot differ from the secret, since both come from the one argument.
-   When the category is clear, the host records it and calls `draw_item` in the same response, so a round opens in a single reasoning step ("One move to the drawing", below).
-3. **Judge guesses, at any time.** A guess is just an utterance during the drawing or the grace period. The host judges it itself; there is no mechanical matcher.
+1. **Settle the category.** Only when a player says something meaning "let's play" (before that the host chats, "The phases" below), the host offers the categories, or offers to keep the current one. It records the choice with `set_category`. If the players don't care, it picks one.
+2. **Pick the item and prepare its drawing.** The host freely invents a concrete item in the category and passes it to `prepare_drawing`. That one Command records it as the host's secret until the round ends and turns it into a list of points. The picture cannot differ from the secret, since both come from the one argument. When the category is clear, the host records it and calls `prepare_drawing` in the same response, announcing the drawing ("Few moves to the drawing", below).
+3. **Draw it, live.** When the picture is ready, the host calls `start_drawing`, which plays the points back segment by segment; the drawing appears progressively on the canvas.
+4. **Judge guesses, at any time.** A guess is just an utterance during the drawing or the grace period. The host judges it itself; there is no mechanical matcher.
    - **Right:** the host stops what is running (`stop_drawing`, `stop_grace_period`), celebrates, and ends the round with `end_round("guessed")`.
-   - **Wrong:** the host reacts or gives a small hint, and the round goes on.
-4. **Grace period.** If the drawing finishes unguessed, the host starts a countdown (`start_grace_period`) and tells the players how long is left. If it expires, the host ends the round with `end_round("revealed")`.
-5. **Reveal, then the next round.** Ending a round, whatever the outcome, shows the players the picture the drawing was traced from and names the item ([page.md](page.md)). The host then waits for the players; when they want to continue, `start_round` opens a fresh round and keeps the category. If a player asks to stop, the host ends the round with `end_round("cancelled")` and winds down.
+   - **Wrong:** the host says so in a few words, now and then with a small hint, and the round goes on. A long answer talks over the drawing, which is the show.
+5. **Grace period.** If the drawing finishes unguessed, the host starts a countdown (`start_grace_period`) and tells the players how long is left. If it expires, the host ends the round with `end_round("revealed")`.
+6. **Reveal, then the next round.** Ending a round, whatever the outcome, shows the players the picture the drawing was traced from and names the item ([page.md](page.md)). The host then waits for the players; when they want to continue, `start_round` opens a fresh round and keeps the category. If a player asks to stop, the host ends the round with `end_round("cancelled")` and winds down.
 
 ### Categories
 
@@ -48,11 +48,13 @@ idle ─▶ choosing ─▶ drawing ─▶ grace ─▶ resolved ─▶ choosing
 
 | Phase | Where the round is | What the host drives towards | Left by |
 |---|---|---|---|
-| `idle` | No round yet | Greet, invite the players to start | The first category or item being stored |
-| `choosing` | A round is opening | Category, then the secret item and its drawing in one move | `draw_item` starting to draw, once its picture is generated |
+| `idle` | No round yet | Say hello, mention the game once, chat; start nothing until a player asks | The first category or item being stored |
+| `choosing` | A round is opening | Category, secret item and its prepared drawing, then start drawing | `start_drawing` |
 | `drawing` | The item is being drawn | Narrate, judge guesses | `start_grace_period`, or `end_round` on a correct guess |
 | `grace` | Drawing done, clock running | Say how long is left, judge guesses, reveal when time is up | `end_round` |
 | `resolved` | Round over | Wrap up, invite the next round, wait for the players | `start_round` |
+
+**A game starts when a player asks.** In `idle` the host greets, says once that it can host a drawing game, and otherwise just talks with the players. It does not list the categories or open a round on seeing someone: on the robot, a face coming into view wakes the host, and going straight into the game left no room to say hello. From the players asking to play until the round is resolved, the host drives.
 
 Two properties keep the host from losing its place:
 
@@ -65,15 +67,22 @@ Round time is the drawing time plus the grace duration; guessing is open during 
 
 - **Drawing time** is the sum of the per-segment paces ([drawing.md](drawing.md)): about fifteen seconds at the defaults.
 - **Grace duration** is the `grace_seconds` field of the `game` section, default 20. The host passes it to `start_grace_period(seconds)` and says it to the players; the game-rules fragment is rendered with the configured value, so the two agree.
-- The two timed moments, the drawing finishing and the grace expiring, are not separate inputs. They reach the host as the **completions** of the long-running `draw_item` and `start_grace_period` Commands.
+- The two timed moments, the drawing finishing and the grace expiring, are not separate inputs. They reach the host as the **completions** of the long-running `start_drawing` and `start_grace_period` Commands.
 
-### One move to the drawing
+### Few moves to the drawing
 
-Between the players choosing and the first line on the canvas, the players wait, so that stretch holds as few reasoning steps as possible. Every Command completion wakes a step, and a step costs one to two seconds: measured on a real round, recording the item, generating the drawing and starting it as three Commands took 5 to 6 seconds from the item to the first line, about half of it spent in the two steps between them.
+Between the players choosing and the first line on the canvas, the players wait, so that stretch holds as few reasoning steps as it can. Every Command completion wakes a step, and a step costs one to two seconds: measured on a real round, recording the item, generating the drawing and starting it as three Commands, after the category, took 9 to 10 seconds from the players' line to the first line.
 
-- **One Command from the secret to the picture.** `draw_item` records the item, generates the drawing and plays it. Nothing wakes the host in between: after the item, the only wait is the generation itself (about two seconds, [drawing.md](drawing.md)).
-- **The category and the item in one response.** `draw_item` does not need `set_category` to have completed, so the host is taught to issue both together whenever the category is clear. A round then opens in one step after the players' choice.
-- **The wait is spoken.** The host announces the drawing in the response that calls `draw_item`, so its line plays while the picture is generated.
+- **One Command from the secret to a picture ready to draw.** `prepare_drawing` records the item and generates the drawing. Nothing wakes the host in between.
+- **The category and the item in one response.** `prepare_drawing` does not need `set_category` to have completed, so the host is taught to issue both together whenever the category is clear.
+- **The wait is spoken.** The host announces the drawing in the response that calls `prepare_drawing`, so its line plays while the picture is generated (about two seconds, [drawing.md](drawing.md)).
+- **Starting the drawing is a step of its own.** `start_drawing` is the host's move once the picture is ready, and not part of `prepare_drawing`: started by the same Command, the drawing began while the host was still announcing it. The step it takes, about a second, lets the announcement be heard first, with no code waiting on the voice. The host adds no line to that step: a new line would cut off the one being delivered. An announcement longer than the generation and that step together is still overlapped by the drawing's start; the announcement is asked to be one short line.
+
+A round so opens in two steps after the players' choice.
+
+### The game does not order the host's body
+
+How a body reacts to a right guess, and whether that comes before or after the host's words, is that body's rule, in its own persona fragment ([persona.md](persona.md)): the robot celebrates first, in silence, and speaks in the turn its emotion's completion gives. The game's rules and Commands say only what the round needs (stop, say so, end) and nothing about that order, so on a body with no reaction the host answers a right guess in one go.
 
 ### Resolution
 
@@ -87,11 +96,11 @@ The reveal rides `end_round`, so the host cannot narrate after it and then revea
 
 The players see the canvas and hear (or read) the host; they never see its Commands. So **every move comes with a short line, in the same response**, saying what the host is doing or what happens next: the category settled, an item chosen (never named) and its drawing on the way, a guess judged, the drawing finished and the countdown started with how many seconds are left, time up, the reveal. A move made silently leaves the players wondering what is happening. The lines stay short, one sentence each, and never name the item before the round is over.
 
-Two moments are announced without fail: **that the drawing is coming**, in the response that calls `draw_item` (nothing wakes the host when the first line appears), and **the start of the countdown**, with its length in seconds.
+Two moments are announced without fail: **that the drawing is coming**, in the response that calls `prepare_drawing` (the step that starts it stays silent), and **the start of the countdown**, with its length in seconds.
 
 ### The secret
 
-The item is secret until the round is resolved. The host never says or spells it, whatever the players ask; hints about the drawing are fine. It never writes it anywhere in its response either, private text included, since the conversation shows that text: the item goes into `draw_item` and nowhere else. The picture the drawing was traced from is part of the secret. Redacting both on the players' screen is the page's job ([page.md](page.md), "The secret").
+The item is secret until the round is resolved. The host never says or spells it, whatever the players ask; hints about the drawing are fine. It never writes it anywhere in its response either, private text included, since the conversation shows that text: the item goes into `prepare_drawing` and nowhere else. The picture the drawing was traced from is part of the secret. Redacting both on the players' screen is the page's job ([page.md](page.md), "The secret").
 
 ### What the game-rules fragment says
 

@@ -28,12 +28,12 @@ Out of scope: the Commands that write these entries ([commands.md](commands.md))
 |---|---|---|---|---|
 | `categories` | `list` | yes | no | `seed_world`, once, from the config |
 | `selected_category` | `str` | yes | no | `set_category` |
-| `secret_item` | `str` | yes | no | `draw_item`; reset by `start_round` |
+| `secret_item` | `str` | yes | no | `prepare_drawing`; reset by `start_round` |
 | `player_utterance` | `str` | yes | **yes** | The session: a closed speech segment, or a typed line |
 | `game_phase` | `GamePhase` | yes | no | The derivation listener only |
-| `drawing_points` | `list` | no | no | `draw_item`; reset by `start_round`, `clear_drawing` |
-| `drawing_image` | PIL `Image` | no | no | `draw_item`; reset with `drawing_points` |
-| `drawing_status` | `DrawingStatus` | no | no | `draw_item`; reset with `drawing_points` |
+| `drawing_points` | `list` | no | no | `prepare_drawing`; reset by `start_round`, `clear_drawing` |
+| `drawing_image` | PIL `Image` | no | no | `prepare_drawing`; reset with `drawing_points` |
+| `drawing_status` | `DrawingStatus` | no | no | `prepare_drawing`, `start_drawing`; reset with `drawing_points` |
 | `grace_status` | `GraceStatus` | no | no | `start_grace_period`; reset by `start_round` |
 | `grace_ends_at` | `datetime` (UTC) | no | no | `start_grace_period`, just before `running`; reset by `start_round`. Only the page reads it, to count down |
 | `round_outcome` | `RoundOutcome` | no | no | `end_round`; reset by `start_round` |
@@ -43,7 +43,7 @@ Only `player_utterance` triggers the agent. Every other entry is written by the 
 **Types.** The four state-machine entries are `enum.StrEnum`s registered with their class as the entry type, so WICA rejects any value that is not a member:
 
 - `GamePhase`: `idle`, `choosing`, `drawing`, `grace`, `resolved`
-- `DrawingStatus`: `generating`, `running`, `done`, `stopped`
+- `DrawingStatus`: `generating`, `ready`, `running`, `done`, `stopped`
 - `GraceStatus`: `running`, `expired`, `cancelled`
 - `RoundOutcome`: `guessed`, `revealed`, `cancelled`
 
@@ -80,7 +80,7 @@ There is one channel for what the players say, whatever its source: a closed spe
 | a category or an item is set | `choosing` |
 | otherwise | `idle` |
 
-- **`done` and `stopped` stay in `drawing`.** `done` is the beat where the drawing has finished and the host must start the grace clock; `stopped` is the beat where a guess landed and the host is about to end the round. Both are moves of the drawing phase. Only `generating` (the item chosen, its picture not drawn yet) belongs to `choosing`: nothing is on the canvas, and a failed generation leaves the host choosing another item.
+- **`done` and `stopped` stay in `drawing`.** `done` is the beat where the drawing has finished and the host must start the grace clock; `stopped` is the beat where a guess landed and the host is about to end the round. Both are moves of the drawing phase. Only `generating` and `ready` (the item chosen, its picture not drawn yet) belong to `choosing`: nothing is on the canvas, and a failed generation leaves the host choosing another item.
 - **Any grace status stays in `grace`**, `cancelled` included, until the outcome is committed.
 - **The reset reopens the loop.** `round_outcome` and `grace_status` are checked first, so a finished round would derive `resolved` for ever unless they are cleared. `start_round` clears them, along with the secret and the drawing payload, and keeps the category; the kept category derives `choosing`.
 

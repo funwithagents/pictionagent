@@ -20,7 +20,7 @@ from pictionagent import world as w
 from pictionagent.world import DrawingStatus, GraceStatus
 
 # Commands that run while the round goes on; any other one running means "wait for it".
-_LONG_RUNNING = {"draw_item", "start_grace_period", "say"}
+_LONG_RUNNING = {"start_drawing", "start_grace_period", "say"}
 
 
 class Host:
@@ -74,10 +74,12 @@ class Host:
             return {"text": ""}
         if drawing is None:
             return call(
-                "draw_item", item=self.item, say="I've got one, watch the board!"
+                "prepare_drawing", item=self.item, say="I've got one, watch the board!"
             )
         if drawing is DrawingStatus.GENERATING:
             return {"text": ""}
+        if drawing is DrawingStatus.READY:
+            return call("start_drawing")
         if drawing is DrawingStatus.RUNNING:
             if right:
                 return call("stop_drawing", say="Yes, you got it!")
