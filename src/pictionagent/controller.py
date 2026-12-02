@@ -20,7 +20,7 @@ import logging
 import os
 import threading
 from collections.abc import Callable, Coroutine, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Any, Protocol
 
@@ -40,7 +40,12 @@ from pictionagent.board import GameBoard, RoundView
 from pictionagent.capabilities import Body, Capabilities, capabilities
 from pictionagent.commands import Generate, build_commands
 from pictionagent.config import GameConfig, PictionagentConfig, voiceless_computer
-from pictionagent.conversation import mask_secret, with_body_labels
+from pictionagent.conversation import (
+    LastLines,
+    LinesView,
+    mask_secret,
+    with_body_labels,
+)
 from pictionagent.drawer import Drawer
 from pictionagent.drawing_generator import generate_points
 from pictionagent.mic import MutableMic
@@ -142,6 +147,7 @@ class GameView:
     capabilities: Capabilities
     round: RoundView
     speech: SpeechView | None
+    lines: LinesView = field(default_factory=LinesView)
 
 
 # --- The controller ------------------------------------------------------------------------------
@@ -250,11 +256,13 @@ class GameController:
         # 10. WICA's presenters, the secret masked before they ever see a Command.
         self.transcript: TranscriptLog | None = None
         self.reactions: ReactionLog | None = None
+        self.lines: LastLines | None = None
         if self.wica is not None:
             mask_secret(self.wica)
             hook = with_body_labels(labels)
             self.transcript = TranscriptLog(self.wica, hook)
             self.reactions = ReactionLog(self.wica, hook)
+            self.lines = LastLines(self.wica)
 
             # 11. Wiring: the output, the game's Commands, the body's Commands.
             voice = self.body.voice if self.body is not None else None
@@ -299,6 +307,7 @@ class GameController:
         controller.bridge = None
         controller.transcript = None
         controller.reactions = None
+        controller.lines = None
         return controller
 
     # --- Build helpers ----------------------------------------------------------------------------
@@ -475,6 +484,7 @@ class GameController:
             capabilities=self.capabilities,
             round=self.board.snapshot() if self.board is not None else RoundView(),
             speech=speech,
+            lines=self.lines.snapshot() if self.lines is not None else LinesView(),
         )
 
     def body_view(self) -> BodyView | None:

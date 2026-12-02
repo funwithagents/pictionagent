@@ -15,6 +15,7 @@ from wica_interaction.embodiment import EmbodimentView
 from pictionagent.board import Reveal, RoundView
 from pictionagent.capabilities import Capabilities
 from pictionagent.controller import BodyView, GameController, GameView, SpeechView
+from pictionagent.conversation import LinesView
 from pictionagent.drawer import Point, segments_of
 from pictionagent.page import (
     GAME_REVEALED_SIZE,
@@ -26,12 +27,14 @@ from pictionagent.page import (
     build_page,
     canvas_svg,
     changed,
+    countdown_html,
     mute_label,
     render,
     reveal_html,
     reveal_view,
     round_markdown,
     speech_markdown,
+    subtitles_html,
 )
 from pictionagent.world import GamePhase, RoundOutcome
 from tests.support import SQUARE
@@ -133,6 +136,58 @@ def test_a_reveal_without_a_picture_still_names_the_item() -> None:
 
     assert "giraffe" in shown
     assert "<img" not in shown
+
+
+def test_the_subtitles_keep_their_room_before_anyone_speaks() -> None:
+    empty = subtitles_html(LinesView(), SpeechView(True, None, ""))
+
+    assert "👤" not in empty and "🤖" not in empty
+    # Two empty sides of the same height as full ones: the board never moves.
+    assert empty.count("height:2.8em") == 2
+
+
+def test_the_host_is_on_the_left_and_the_players_on_the_right() -> None:
+    band = subtitles_html(LinesView(player="is it a <cat>?", host="Not quite!"), None)
+
+    assert "🤖 Not quite!" in band
+    assert "is it a &lt;cat&gt;? 👤" in band
+    assert band.index("🤖") < band.index("👤")
+    assert "text-align:right" in band[band.index("Not quite!") :]
+
+
+def test_what_is_being_said_comes_ahead_of_the_last_line() -> None:
+    band = subtitles_html(
+        LinesView(player="is it a cat?", host=""), SpeechView(True, None, "a gira")
+    )
+
+    assert "<em>a gira…</em>" in band
+    assert "is it a cat?" not in band
+    assert "🤖" not in band
+
+
+def test_no_countdown_without_a_running_clock() -> None:
+    assert countdown_html(None) == ""
+    assert render(view(phase=GamePhase.DRAWING)).game_countdown == ""
+
+
+def test_the_countdown_shows_the_seconds_left_in_red_at_the_end() -> None:
+    calm = countdown_html(12)
+    urgent = countdown_html(3)
+
+    assert "⏱ 12" in calm and "#d92d20" not in calm
+    assert "⏱ 3" in urgent and "#d92d20" in urgent
+    assert f"width:{GAME_SIZE}" in calm
+
+
+def test_each_second_sends_the_countdown_and_not_the_canvas() -> None:
+    before = render(view(phase=GamePhase.GRACE, version=7, grace_left=12))
+    after = render(view(phase=GamePhase.GRACE, version=7, grace_left=11))
+
+    values = dict(zip(SURFACE_FIELDS, changed(after, before), strict=True))
+
+    assert "⏱ 11" in values["game_countdown"]
+    assert values["game_canvas"] is UNCHANGED
+    assert values["round"] is UNCHANGED
 
 
 def test_the_banner_lists_each_line_escaped() -> None:
@@ -245,6 +300,30 @@ def test_muting_sends_the_button_and_the_speech_status_only() -> None:
     assert "Muted" in values["speech"]
     assert values["canvas"] is UNCHANGED
     assert values["banner"] is UNCHANGED
+
+
+def test_a_new_partial_sends_the_subtitles_and_not_the_canvas() -> None:
+    def hearing(partial: str) -> GameView:
+        return GameView(
+            running=True,
+            missing=(),
+            capabilities=Capabilities(hears_speech=True),
+            round=RoundView(segments=((Point(0, 0), Point(1, 1)),), version=2),
+            speech=SpeechView(True, None, partial),
+            lines=LinesView(host="Go!"),
+        )
+
+    values = dict(
+        zip(
+            SURFACE_FIELDS,
+            changed(render(hearing("is it")), render(hearing("is"))),
+            strict=True,
+        )
+    )
+
+    assert "is it…" in values["game_subtitles"]
+    assert values["game_canvas"] is UNCHANGED
+    assert values["canvas"] is UNCHANGED
 
 
 def test_a_banner_line_is_sent_when_it_appears() -> None:

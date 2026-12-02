@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+from datetime import UTC, datetime, timedelta
 
 from PIL import Image
 from wica import World
@@ -86,3 +87,18 @@ def test_reads_during_a_drawing_are_consistent(world: World) -> None:
 
     assert not bad
     assert list(board.snapshot().segments) == expected
+
+
+def test_a_running_countdown_shows_the_seconds_left(world: World) -> None:
+    board = GameBoard(Drawer(delay_ms=0), world)
+    assert board.snapshot().grace_left is None
+
+    world.update(w.GRACE_ENDS_AT, datetime.now(UTC) + timedelta(seconds=12))
+    world.update(w.GRACE_STATUS, w.GraceStatus.RUNNING)
+    assert board.snapshot().grace_left in (11, 12)
+
+    world.update(w.GRACE_ENDS_AT, datetime.now(UTC) - timedelta(seconds=1))
+    assert board.snapshot().grace_left == 0
+
+    world.update(w.GRACE_STATUS, w.GraceStatus.CANCELLED)
+    assert board.snapshot().grace_left is None

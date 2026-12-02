@@ -8,8 +8,10 @@ once the round is resolved: before that, ``reveal`` is ``None`` whatever the Wor
 
 from __future__ import annotations
 
+import math
 import threading
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from PIL import Image
 from wica import World, WorldEntry
@@ -28,7 +30,8 @@ class Reveal:
 
 @dataclass(frozen=True)
 class RoundView:
-    """The round as the page shows it. ``version`` moves on every change."""
+    """The round as the page shows it. ``version`` moves on every change; ``grace_left``, the
+    whole seconds left of a running countdown, moves with the clock and is not versioned."""
 
     segments: tuple[Segment, ...] = ()
     category: str | None = None
@@ -36,6 +39,7 @@ class RoundView:
     outcome: w.RoundOutcome | None = None
     reveal: Reveal | None = None
     version: int = 0
+    grace_left: int | None = None
 
 
 class GameBoard:
@@ -78,6 +82,13 @@ class GameBoard:
             if outcome is not None
             else None
         )
+        ends_at = world.get(w.GRACE_ENDS_AT)
+        grace_left = (
+            max(0, math.ceil((ends_at - datetime.now(UTC)).total_seconds()))
+            if world.get(w.GRACE_STATUS) is w.GraceStatus.RUNNING
+            and ends_at is not None
+            else None
+        )
         with self._lock:
             return RoundView(
                 segments=tuple(self._segments),
@@ -86,4 +97,5 @@ class GameBoard:
                 outcome=outcome,
                 reveal=reveal,
                 version=self._version,
+                grace_left=grace_left,
             )

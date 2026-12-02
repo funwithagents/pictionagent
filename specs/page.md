@@ -42,6 +42,12 @@ What the players need, and nothing that can show the secret before the round is 
    - Until the round is resolved, the canvas is alone and takes the whole row.
    - Once it is resolved, the reveal appears next to it on the same row: the picture the drawing was traced from, the same size as the canvas, and the item's name under it. The row is then split in two equal halves, and both squares shrink just enough to leave the name on screen. A new round's first clear hides the reveal again.
    - The reveal is drawn as HTML (the picture inlined as a data URI), not as a Gradio image, so that the two squares match.
+3. **The countdown**, over the canvas's top-right corner while the grace period runs: a badge with ⏱ and the seconds left, dark, then red for the last five seconds. It is its own element laid over the canvas, so each second redraws the badge alone. It is gone once the countdown ends or is stopped.
+4. **The subtitles**, one row under the board, the page's whole width, in two halves:
+   - on the left, 🤖 what the host last said, written or spoken, from the moment its line is complete;
+   - on the right, 👤 what the players said: while they speak, the recogniser's partial text, in italics; otherwise their last line, spoken or typed.
+
+   Each half keeps two lines' height and cuts its text there, said or not, so the board never moves when someone speaks; the board is sized to leave the row its room. A half with nothing said yet is drawn empty. The row is its own element, so that a new partial redraws it and not the drawing. It shows what the host says in every setup, which is how a typed game, with no voice, reads the host on the Game tab.
 
 #### The Control tab
 
@@ -66,12 +72,14 @@ class GameView:
     capabilities: Capabilities
     round: RoundView
     speech: SpeechView | None  # None when the session does not hear speech
+    lines: LinesView  # the last line each side said
 ```
 
 | Part | Fields | From |
 |---|---|---|
-| `RoundView` | `segments`, `category`, `phase`, `outcome`, `reveal`, `version` | The board (below) |
+| `RoundView` | `segments`, `category`, `phase`, `outcome`, `reveal`, `version`, `grace_left` | The board (below) |
 | `SpeechView` | `running`, `mic_error`, `partial_text`, `muted` | The ASR bridge's status; the session's mute ([session.md](session.md)) |
+| `LinesView` | `player`, `host` | `LastLines` (below, "The conversation"); empty strings before either side has said anything |
 
 `GameController.body_view()` is separate: it returns the body's camera frame and status line, or `None` without a body. A frame is large and is read on its own timer, so that encoding it never delays the rest.
 
@@ -87,6 +95,7 @@ class GameView:
 | `outcome` | `round_outcome` |
 | `reveal` | The source image and the item, **only when `outcome` is set**; otherwise `None` |
 | `version` | Bumped on every change |
+| `grace_left` | While `grace_status` is `running`, the whole seconds left until `grace_ends_at`, rounded up and never below 0; otherwise `None`. It moves with the clock, not with `version` |
 
 - `drawing_cleared` empties `segments`.
 - It is written from the session's loop and read from the page's threads, so it is thread-safe.
@@ -100,6 +109,8 @@ class GameView:
 | `round_markdown` | `category`, `phase`, `outcome` | The category, and under it the phase in plain words. Idle reads "Choose a category to start a round.": the host may greet first, or the players |
 | `reveal_view` | `reveal` | The image and the item's name, or nothing (the Control tab) |
 | `reveal_html` | `reveal` | The picture as a square the size of the Game tab's canvas and the item's name under it, or nothing; the Game tab shows its column only when there is something |
+| `subtitles_html` | `LinesView`, `SpeechView` or `None` | The subtitles row: the host's half on the left, the players' on the right (the partial text ahead of their last line), the same height whether anything is said or not |
+| `countdown_html` | `grace_left` | The countdown badge, or nothing without a running countdown |
 | `speech_markdown` | `SpeechView` | The recogniser's status, the mic's health, the partial text; when muted, that the host hears nothing until unmuted |
 | `mute_label` | `SpeechView` | The mute button's label: "Mute microphone", or "Unmute microphone" when muted |
 | `body_markdown` | `BodyView` | The body's status line |
@@ -116,6 +127,8 @@ The conversation is WICA's own transcript (`TranscriptLog` and its panel), which
 | A `set_item` execution | `set_item(item=«hidden»)`, whatever its state |
 | Any other Command execution, any body input | WICA's default, or the body's own label for its entries |
 
+For the Game tab's subtitles, `LastLines` keeps the last line each side said: the last non-empty `player_utterance`, followed by a World listener; and the text of the last output Command (`is_output`), from the agent's `on_agent_command` event, which carries the whole line. It is written from the session's loop and read from the page's threads, so it is thread-safe. The controller builds it over the agent and fills `GameView.lines` from it.
+
 ### The secret
 
 The secret is kept off the players' view by **redaction**, in two places:
@@ -125,7 +138,7 @@ The secret is kept off the players' view by **redaction**, in two places:
 
 What redaction does not cover:
 
-- **The host's spoken lines.** That is the host's to guard: it is taught never to say the item ([game.md](game.md)).
+- **The host's spoken lines**, in the conversation and in the subtitles. That is the host's to guard: it is taught never to say the item ([game.md](game.md)).
 - **The host's private text.** The transcript shows what the model writes outside its `<say>` tag, and there is no hook on it. The game rules therefore tell the host never to write the item anywhere in its response, private text included, and to pass it to `set_item` only.
 - **The debug panels**, which are unredacted by design (below).
 
@@ -161,6 +174,6 @@ WICA's transcript and debug panels are Gradio components with their own timers; 
 
 - **Private text naming the secret.** The instruction in the game rules is a mitigation, not a guarantee. If play shows the host slipping, the conversation needs a way to hide private text, which WICA's transcript does not offer today.
 - **A separate players' screen.** The Game tab is the players' view, but on the same page as the Control tab. A second, read-only page (its own URL, the Game tab alone) would keep the players from reaching the Control tab at all. Deferred until the game is played in front of people.
-- **The host's line as a subtitle.** The Game tab could show what the host last said under the board, for players who cannot hear it. The snapshot does not carry it today; it would come from the transcript.
+- **Lines that grow stale.** The subtitles keep the last line of each side for as long as nobody speaks again. If play shows that confusing, they could fade after some seconds.
 - **Smoother drawing.** Segments arrive in the browser in batches at the timer's rate. Animating them in the browser would look better; the board's segment list is already what such a canvas would consume.
 - **Editing the config on the page.** There is no Setup or Secrets tab: the config is a file and the keys are environment variables ([app.md](app.md)). To add later if wanted.

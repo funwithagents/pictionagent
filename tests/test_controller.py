@@ -26,7 +26,7 @@ from wica_interaction.reachy.config import ReachyConfig
 from pictionagent import world as w
 from pictionagent.config import GameConfig, PictionagentConfig
 from pictionagent.controller import GameController
-from pictionagent.conversation import HIDDEN
+from pictionagent.conversation import HIDDEN, LinesView
 from pictionagent.drawer import segments_of
 from pictionagent.world import GamePhase, RoundOutcome
 from tests.fakes import FakeASREngine, FakeAudioSource, FakeEmbodiment, FakeInput
@@ -290,6 +290,20 @@ def test_the_computer_without_a_voice_writes(sessions: Callable[..., Session]) -
     assert "Your body" not in persona
     assert "You are the host of a draw-and-guess game" in persona
     wait_for(lambda: "Animals it is!" in transcript_text(session.controller))
+
+
+def test_the_last_lines_reach_the_snapshot(sessions: Callable[..., Session]) -> None:
+    session = sessions()
+    assert session.controller.snapshot().lines == LinesView()
+    session.controller.start()
+
+    session.say("hello")
+
+    wait_for(
+        lambda: session.controller.snapshot().lines.host == "Animals it is!",
+        timeout=ROUND_TIMEOUT,
+    )
+    assert session.controller.snapshot().lines.player == "hello"
 
 
 def wave(direction: str) -> str:

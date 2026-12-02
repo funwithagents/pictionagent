@@ -24,6 +24,7 @@ from wica.contrib.gradio import conversation_panel, reaction_panel, world_state_
 
 from pictionagent.board import Reveal, RoundView
 from pictionagent.controller import BodyView, GameController, GameView, SpeechView
+from pictionagent.conversation import LinesView
 from pictionagent.drawer import Segment
 from pictionagent.world import GamePhase, RoundOutcome
 
@@ -36,15 +37,22 @@ CANVAS_DISPLAY_PX = 300
 REVEAL_HEIGHT = 180
 # On the Game tab the canvas and the reveal are squares as large as the row allows, and short
 # enough that the title, the tabs and the top line stay on screen with them.
-GAME_SIZE = "min(100%, calc(100vh - 235px))"
+GAME_SIZE = "min(100%, calc(100vh - 340px))"
 # Once revealed, both squares leave room under them for the item's name.
-GAME_REVEALED_SIZE = "min(100%, calc(100vh - 280px))"
+GAME_REVEALED_SIZE = "min(100%, calc(100vh - 385px))"
 # The page's own styles: Gradio's padding and footer trimmed, so the Game tab's board gets the
 # height. Inline in the page so that it carries them wherever it is launched.
 PAGE_STYLE = """<style>
 footer { display: none !important; }
 .gradio-container { padding-top: 0 !important; padding-bottom: 0 !important; }
 .gradio-container > .main, .gradio-container .contain { padding-top: 0 !important; }
+/* The countdown's column: the badge is placed against it. */
+.game-board { position: relative; }
+/* The countdown: a badge laid over the Game canvas's top corner. */
+.game-countdown {
+  position: absolute !important; left: 0; right: 0; top: 0; z-index: 1;
+  pointer-events: none; background: none !important; border: none !important;
+}
 </style>"""
 
 # --- Render functions -----------------------------------------------------------------------------
@@ -152,6 +160,60 @@ def reveal_html(reveal: Reveal | None) -> str:
     )
 
 
+_CLAMPED = "display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden"
+
+
+# Each side of the subtitles keeps two lines' height, said or not, so the board never moves.
+SUBTITLE_LINES = 2
+
+
+def subtitles_html(lines: LinesView, speech: SpeechView | None) -> str:
+    """The subtitles under the Game board: the host's last line on the left, the players' on the
+    right (what they are saying, the partial text in italics, or else what they last said). The
+    whole row wide, the same height whether anything is said or not."""
+    partial = speech.partial_text.strip() if speech is not None else ""
+    if partial:
+        player = f"<em>{html.escape(partial, quote=False)}…</em> 👤"
+    elif lines.player:
+        player = f"{html.escape(lines.player, quote=False)} 👤"
+    else:
+        player = ""
+    host = f"🤖 {html.escape(lines.host, quote=False)}" if lines.host else ""
+    height = f"{SUBTITLE_LINES * 1.4}em"
+
+    def side(text: str, align: str) -> str:
+        shown = "background:rgba(255,255,255,0.08);border-radius:8px;" if text else ""
+        return (
+            f'<div style="flex:1;min-width:0;height:{height};padding:8px 14px;'
+            f'box-sizing:content-box;text-align:{align};{shown}">'
+            f'<div style="{_CLAMPED}">{text}</div></div>'
+        )
+
+    return (
+        f'<div style="display:flex;gap:16px;'
+        f'font-size:20px;line-height:1.4">{side(host, "left")}{side(player, "right")}</div>'
+    )
+
+
+# The last seconds of a countdown show in red.
+COUNTDOWN_URGENT_S = 5
+
+
+def countdown_html(grace_left: int | None) -> str:
+    """The seconds left to guess, as a badge in the Game canvas's top corner; nothing when no
+    countdown runs."""
+    if grace_left is None:
+        return ""
+    colour = "#d92d20" if grace_left <= COUNTDOWN_URGENT_S else "rgba(17,17,17,0.78)"
+    return (
+        f'<div style="margin:0 auto;width:{GAME_SIZE};display:flex;justify-content:flex-end;'
+        'box-sizing:border-box">'
+        f'<div style="position:relative;top:26px;right:16px;background:{colour};color:#fff;font-size:40px;font-weight:700;'
+        'line-height:1;padding:10px 22px;border-radius:999px;font-variant-numeric:tabular-nums">'
+        f"⏱ {grace_left}</div></div>"
+    )
+
+
 def speech_markdown(speech: SpeechView) -> str:
     """Speech recognition: whether it listens, the mic's health, what is being said."""
     if speech.mic_error:
@@ -195,6 +257,8 @@ class Surfaces:
     mute_label: str = ""
     game_canvas: str = ""
     game_reveal: str = ""
+    game_subtitles: str = ""
+    game_countdown: str = ""
     round_version: int = -1
 
 
@@ -215,6 +279,8 @@ def render(view: GameView) -> Surfaces:
             GAME_SIZE if current.reveal is None else GAME_REVEALED_SIZE,
         ),
         game_reveal=reveal_html(current.reveal),
+        game_countdown=countdown_html(current.grace_left),
+        game_subtitles=subtitles_html(view.lines, view.speech),
         round_version=current.version,
     )
 
@@ -230,6 +296,8 @@ SURFACE_FIELDS = (
     "mute_label",
     "game_canvas",
     "game_reveal",
+    "game_subtitles",
+    "game_countdown",
 )
 # The surfaces that change only with the round, compared by its version.
 ROUND_SURFACES = ("canvas", "reveal_text", "reveal_image", "game_canvas", "game_reveal")
@@ -293,13 +361,21 @@ def build_page(controller: GameController) -> gr.Blocks:
                         visible=caps.hears_speech,
                     )
                 with gr.Row(equal_height=False):
-                    with gr.Column(scale=1):
+                    with gr.Column(scale=1, elem_classes="game-board"):
                         game_canvas = gr.HTML(first.game_canvas)
+                        # Laid over the canvas's top corner: each second redraws it alone.
+                        game_countdown = gr.HTML(
+                            first.game_countdown,
+                            elem_classes="game-countdown",
+                            padding=False,
+                        )
                     # Hidden until the round is resolved: the canvas then takes the whole row.
                     with gr.Column(
                         scale=1, visible=bool(first.game_reveal)
                     ) as reveal_column:
                         game_reveal = gr.HTML(first.game_reveal)
+                # Under the board: the host on the left, the players on the right.
+                game_subtitles = gr.HTML(first.game_subtitles, padding=False)
 
             with gr.Tab("Control", id="control", render_children=True):
                 with gr.Row(visible=caps.hears_speech):
@@ -374,6 +450,8 @@ def build_page(controller: GameController) -> gr.Blocks:
             "speech": [(speech, None)],
             "mute_label": [(mute, None), (game_mute, None)],
             "game_canvas": [(game_canvas, None)],
+            "game_subtitles": [(game_subtitles, None)],
+            "game_countdown": [(game_countdown, None)],
             "game_reveal": [
                 (game_reveal, None),
                 (reveal_column, lambda value: gr.update(visible=bool(value))),

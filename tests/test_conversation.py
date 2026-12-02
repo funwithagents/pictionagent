@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
@@ -12,6 +13,8 @@ from wica.world import WorldEntryVersion
 from pictionagent import world as w
 from pictionagent.conversation import (
     HIDDEN,
+    LastLines,
+    LinesView,
     display_entry,
     mask_secret,
     with_body_labels,
@@ -103,3 +106,37 @@ def test_the_events_mask_the_argument_for_later_subscribers() -> None:
     )
 
     assert seen == [{"item": HIDDEN}, {"item": HIDDEN}, {"category": "Animals"}]
+
+
+class ListenedWorld:
+    """The one World call ``LastLines`` makes: its listener, kept to be called by the test."""
+
+    def __init__(self) -> None:
+        self.listeners: dict[str, Any] = {}
+
+    def add_listener(self, key: str, listener: Any) -> None:
+        self.listeners[key] = listener
+
+
+def test_the_last_lines_are_each_sides_last_words() -> None:
+    wica = FakeWica()
+    world = ListenedWorld()
+    wica.world = world  # type: ignore[attr-defined]
+    lines = LastLines(wica)  # type: ignore[arg-type]
+    assert lines.snapshot() == LinesView()
+
+    def utter(text: str | None) -> None:
+        asyncio.run(
+            world.listeners[w.PLAYER_UTTERANCE](entry(w.PLAYER_UTTERANCE, text))
+        )
+
+    utter("is it a cat?")
+    wica.on_agent_command.emit(
+        CommandIssued("say", {"text": " Not quite! "}, "1", is_output=True)
+    )
+    # A tool Command, an empty segment and an expired utterance change nothing.
+    wica.on_agent_command.emit(CommandIssued("say", {"text": "tool"}, "2"))
+    utter("")
+    utter(None)
+
+    assert lines.snapshot() == LinesView(player="is it a cat?", host="Not quite!")
