@@ -35,9 +35,18 @@ Each returns a short sentence the model reads as the result. A refusal is a retu
 
 **Replies say what comes next.** A reply that moves the round on ends with the next move and what to tell the players about it, for example `start_drawing`'s on a finished drawing: "The drawing is finished and nobody has guessed yet. Now, in the same response: tell the players the drawing is done and they have 20 seconds left to guess, and call start_grace_period(20)." The model reads a Command's result right before its next step, and in play this steered it far more surely than the same rule in its system prompt: with the rule alone, two models still started the drawing and the countdown without a word. That reply names the countdown, so `build_commands` takes `grace_seconds`. What must be said when a Command is *issued* is in its description instead: `prepare_drawing`'s tells the host to announce the drawing in the same response, and its reply asks for `start_drawing` with nothing added.
 
-There is **no expressive Command** in the game. Whether the host can show an emotion depends on its body, and a body brings its own Commands.
+The game's own catalog holds **no expressive Command**: whether the host can show an emotion depends on its body, and a body brings its own Commands. The one exception is built from the body's: `celebrate` ("The celebration", below).
 
 There is **no reveal Command**. The reveal is what the page shows once `round_outcome` is committed ([page.md](page.md)).
+
+### The celebration
+
+`celebrate()` exists only on a body that plays emotions, that is one whose Commands include `play_emotion(name)`. It takes no argument: it plays one emotion picked among `game.celebration_emotions` ([configuration.md](configuration.md)) through the body's own `play_emotion`, and completes when the emotion has played, which wakes the host for its words.
+
+- **Why a Command of its own.** With `play_emotion` alone the host chose a happy emotion from the whole library at each right guess: one more thing to decide in the turn that must be quick, and a choice that could land on a long one (the library's dances last 17 seconds) while the players wait for the answer. The list keeps to happy emotions under 3.5 seconds.
+- **`play_emotion` stays**, for the round's other moments (the reveal when time runs out, a very near miss), where the host picks.
+- **Never the same twice in a row**, when the list gives a choice. A name the body does not play is skipped for the next one; when none plays, the reply is the body's own (motors off, say).
+- `build_celebrate(play_emotion, emotions)` in `commands.py` builds it; the session registers it when it finds the body's `play_emotion` ([session.md](session.md)).
 
 ### The drawing is announced
 

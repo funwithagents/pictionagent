@@ -23,7 +23,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import Callable
+import random
+from collections.abc import Callable, Coroutine, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -74,6 +75,40 @@ def announced_drawing() -> ResponseGuard:
         return Retry(_ANNOUNCE_FEEDBACK)
 
     return guard
+
+
+# A body's Command that plays one named emotion and replies "OK…" when it did.
+PlayEmotion = Callable[[str], Coroutine[Any, Any, str]]
+PLAY_EMOTION_COMMAND = "play_emotion"
+
+
+def build_celebrate(
+    play_emotion: PlayEmotion, emotions: Sequence[str]
+) -> Callable[[], Coroutine[Any, Any, str]]:
+    """The `celebrate` Command of a body that plays emotions (specs/commands.md, "The
+    celebration"): one of *emotions*, picked here, played through the body's own *play_emotion*.
+
+    Never the same emotion twice in a row when there is a choice. A name the body does not play
+    is skipped for the next; when none plays, the reply is the body's last one."""
+    last: str | None = None
+
+    async def celebrate() -> str:
+        """Celebrate a right guess: plays a short, happy emotion on your body, chosen for you.
+        It takes no argument and completes once the emotion has played."""
+        nonlocal last
+        order = random.sample(list(emotions), len(emotions))
+        if last in order and len(order) > 1:
+            order.remove(last)
+            order.append(last)
+        reply = "No celebration emotion is configured."
+        for name in order:
+            reply = await play_emotion(name)
+            if reply.startswith("OK"):
+                last = name
+                return "OK — celebrated."
+        return reply
+
+    return celebrate
 
 
 def build_commands(

@@ -255,6 +255,7 @@ def test_game_fields_take_their_values(tmp_path: Path) -> None:
         "segment_delay_ms": 500,
         "n_points": 40,
         "hf_token_env": "MY_TOKEN",
+        "celebration_emotions": [" success1 ", "dance1"],
     }
 
     config = load_config(write(tmp_path, {"wica": WICA, "game": game}))
@@ -265,6 +266,7 @@ def test_game_fields_take_their_values(tmp_path: Path) -> None:
         segment_delay_ms=500.0,
         n_points=40,
         hf_token_env="MY_TOKEN",
+        celebration_emotions=("success1", "dance1"),
     )
 
 
@@ -284,6 +286,9 @@ def test_game_fields_take_their_values(tmp_path: Path) -> None:
         ("segment_delay_ms", "40"),
         ("n_points", 2),
         ("n_points", 501),
+        ("celebration_emotions", []),
+        ("celebration_emotions", "success1"),
+        ("celebration_emotions", ["success1", ""]),
         ("hf_token_env", ""),
         ("hf_token_env", None),
     ],

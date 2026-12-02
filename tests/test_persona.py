@@ -32,6 +32,7 @@ MARKERS = {
 
 ROBOT_COMMANDS = (
     "play_emotion",
+    "celebrate",
     "set_motors_state",
     "get_motors_state",
     "start_tracking",
@@ -157,8 +158,9 @@ def test_a_robot_that_acts_celebrates_every_right_guess() -> None:
     )
 
     assert "Celebrate every right guess" in acting
-    assert "stop what is running and play your happy emotion, without a word" in acting
-    assert "once your emotion has played: say the guess is right" in acting
+    assert "you always call `celebrate`, before you say a word about it" in acting
+    assert "stop what is running and call `celebrate`, without a word" in acting
+    assert "once it has completed: say the guess is right" in acting
     assert "Never answer an ordinary wrong guess with one" in acting
     assert "Celebrate every right guess" not in still
 

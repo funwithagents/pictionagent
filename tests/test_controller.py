@@ -310,6 +310,32 @@ def wave(direction: str) -> str:
     return f"waved {direction}"
 
 
+def registered(session: Session) -> set[str]:
+    """The names of the Commands the session's agent can issue."""
+    wica = session.controller.wica
+    assert wica is not None
+    return set(wica.agent.commands)
+
+
+async def play_emotion(name: str) -> str:
+    """Play an emotion."""
+    return f"OK — played the {name!r} emotion."
+
+
+def test_a_body_that_plays_emotions_also_celebrates(
+    sessions: Callable[..., Session],
+) -> None:
+    moving = sessions(body=FakeEmbodiment(commands=[wave, play_emotion]))
+    assert {"wave", "play_emotion", "celebrate"} <= registered(moving)
+
+
+def test_a_body_without_emotions_has_no_celebration(
+    sessions: Callable[..., Session],
+) -> None:
+    waving = sessions(body=FakeEmbodiment(commands=[wave]))
+    assert "celebrate" not in registered(waving)
+
+
 def test_a_body_speaks_acts_and_perceives(sessions: Callable[..., Session]) -> None:
     users = FakeInput(
         [

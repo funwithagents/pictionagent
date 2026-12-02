@@ -14,7 +14,11 @@ from wica import World
 from wica.guards import ModelResponse, ProposedCommand, Retry
 
 from pictionagent import world as w
-from pictionagent.commands import announced_drawing, build_commands
+from pictionagent.commands import (
+    announced_drawing,
+    build_celebrate,
+    build_commands,
+)
 from pictionagent.drawer import Drawer, Segment, segments_of
 from pictionagent.drawing_generator import GeneratedDrawing
 from pictionagent.world import DrawingStatus, GamePhase, GraceStatus, RoundOutcome
@@ -584,3 +588,65 @@ def test_a_second_silent_response_is_accepted_so_the_round_goes_on() -> None:
     assert guard(silent) is None
     # The next round is held to the rule again.
     assert isinstance(guard(silent), Retry)
+
+
+# --- The celebration ------------------------------------------------------------------------------
+
+
+class Body:
+    """A body's `play_emotion`: plays the names it knows, refuses the others, as the robot's does."""
+
+    def __init__(self, *known: str) -> None:
+        self.known = set(known)
+        self.played: list[str] = []
+
+    async def play_emotion(self, name: str) -> str:
+        if name not in self.known:
+            return f"play_emotion failed: unknown emotion {name!r}."
+        self.played.append(name)
+        return f"OK — played the {name!r} emotion."
+
+
+def test_celebrate_plays_one_of_the_configured_emotions() -> None:
+    body = Body("success1", "proud3", "sad1")
+    celebrate = build_celebrate(body.play_emotion, ["success1", "proud3"])
+
+    assert asyncio.run(celebrate()) == "OK — celebrated."
+
+    assert len(body.played) == 1
+    assert body.played[0] in {"success1", "proud3"}
+
+
+def test_celebrate_never_plays_the_same_emotion_twice_in_a_row() -> None:
+    body = Body("success1", "proud3")
+    celebrate = build_celebrate(body.play_emotion, ["success1", "proud3"])
+
+    for _ in range(20):
+        asyncio.run(celebrate())
+
+    assert all(a != b for a, b in zip(body.played, body.played[1:], strict=False))
+    assert set(body.played) == {"success1", "proud3"}
+
+
+def test_celebrate_skips_an_emotion_the_body_does_not_play() -> None:
+    body = Body("proud3")
+    celebrate = build_celebrate(body.play_emotion, ["nope1", "nope2", "proud3"])
+
+    for _ in range(5):
+        assert asyncio.run(celebrate()) == "OK — celebrated."
+
+    assert body.played == ["proud3"] * 5
+
+
+def test_celebrate_reports_the_body_s_reply_when_nothing_plays() -> None:
+    body = Body()
+    celebrate = build_celebrate(body.play_emotion, ["nope1"])
+
+    assert asyncio.run(celebrate()).startswith("play_emotion failed")
+
+
+def test_celebrate_takes_no_argument_so_the_host_picks_nothing() -> None:
+    celebrate = build_celebrate(Body().play_emotion, ["success1"])
+
+    assert list(inspect.signature(celebrate).parameters) == []
+    assert celebrate.__doc__
