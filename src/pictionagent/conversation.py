@@ -10,11 +10,15 @@ The conversation is WICA's own transcript. This module gives it two things:
   change it without touching what the Command receives; subscribed before the transcript, it masks
   the argument before the transcript first draws the item. The display hook alone would leave the
   raw argument on screen from the Command's start until its first state change.
+
+And for the Game tab's subtitles, ``LastLines``: the last line each side said.
 """
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from wica import CommandExecution, Wica, WorldEntry
@@ -73,3 +77,41 @@ def mask_secret(wica: Wica) -> None:
 
     wica.on_agent_command_started.subscribe(mask)
     wica.on_agent_command.subscribe(mask)
+
+
+@dataclass(frozen=True)
+class LinesView:
+    """The last line each side said; empty before it has said anything."""
+
+    player: str = ""
+    host: str = ""
+
+
+class LastLines:
+    """The players' last line and the host's, for the subtitles (specs/page.md, "The
+    conversation"). Written from the session's loop, read from the page's threads."""
+
+    def __init__(self, wica: Wica) -> None:
+        self._lock = threading.Lock()
+        self._player = ""
+        self._host = ""
+        # Async, so it runs on the loop in version order (a sync listener goes to a thread pool).
+        wica.world.add_listener(w.PLAYER_UTTERANCE, self._on_utterance)
+        wica.on_agent_command.subscribe(self._on_command)
+
+    async def _on_utterance(self, entry: WorldEntry) -> None:
+        value = entry.current.value
+        if isinstance(value, str) and value.strip():
+            with self._lock:
+                self._player = value.strip()
+
+    def _on_command(self, command: CommandIssued) -> None:
+        # An output's event carries its whole line once its body is complete.
+        text = str(command.args.get("text", "")).strip() if command.is_output else ""
+        if text:
+            with self._lock:
+                self._host = text
+
+    def snapshot(self) -> LinesView:
+        with self._lock:
+            return LinesView(player=self._player, host=self._host)

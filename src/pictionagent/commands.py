@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from wica import World
@@ -69,6 +70,7 @@ def build_commands(
             )
         world.update(w.ROUND_OUTCOME, None)
         world.update(w.GRACE_STATUS, None)
+        world.update(w.GRACE_ENDS_AT, None)
         world.update(w.SECRET_ITEM, None)
         _reset_drawing()
         return (
@@ -105,6 +107,8 @@ def build_commands(
         seconds the players have left to guess. When it completes, time is up: reveal and end the
         round. Guessing stays open the whole time."""
         grace_stop.clear()
+        # The end first, so a page that sees `running` can already count down to it.
+        world.update(w.GRACE_ENDS_AT, datetime.now(UTC) + timedelta(seconds=seconds))
         world.update(w.GRACE_STATUS, w.GraceStatus.RUNNING)
         try:
             await asyncio.wait_for(grace_stop.wait(), timeout=seconds)

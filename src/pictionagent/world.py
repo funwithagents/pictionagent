@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import enum
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from PIL import Image
 from wica import Content, TextPart, World, WorldEntry
@@ -25,6 +25,8 @@ DRAWING_POINTS = "drawing_points"
 DRAWING_IMAGE = "drawing_image"
 DRAWING_STATUS = "drawing_status"
 GRACE_STATUS = "grace_status"
+# When a running countdown ends: the page counts it down (specs/page.md, "The countdown").
+GRACE_ENDS_AT = "grace_ends_at"
 ROUND_OUTCOME = "round_outcome"
 
 # The utterance is transient: the step it triggers observes it, then it is cleared and omitted from
@@ -219,6 +221,12 @@ def register_world(world: World) -> None:
     world.register(
         GRACE_STATUS,
         GraceStatus,
+        serialize_fn=_serialize_internal,
+        include_in_prompt=False,
+    )
+    world.register(
+        GRACE_ENDS_AT,
+        datetime,
         serialize_fn=_serialize_internal,
         include_in_prompt=False,
     )

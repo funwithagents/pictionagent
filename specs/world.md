@@ -35,6 +35,7 @@ Out of scope: the Commands that write these entries ([commands.md](commands.md))
 | `drawing_image` | PIL `Image` | no | no | `generate_drawing`; reset with `drawing_points` |
 | `drawing_status` | `DrawingStatus` | no | no | `generate_drawing`, `start_drawing`; reset with `drawing_points` |
 | `grace_status` | `GraceStatus` | no | no | `start_grace_period`; reset by `start_round` |
+| `grace_ends_at` | `datetime` (UTC) | no | no | `start_grace_period`, just before `running`; reset by `start_round`. Only the page reads it, to count down |
 | `round_outcome` | `RoundOutcome` | no | no | `end_round`; reset by `start_round` |
 
 Only `player_utterance` triggers the agent. Every other entry is written by the agent's own Commands and must not wake it again. The other wake is WICA's own: the completion of a Command.

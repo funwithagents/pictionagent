@@ -6,6 +6,7 @@ import asyncio
 import inspect
 import threading
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -274,6 +275,28 @@ def test_a_stale_stop_does_not_shorten_the_next_countdown(game: Game) -> None:
 
     assert "is up" in grace.result(5)
     assert game.world.get(w.GRACE_STATUS) is GraceStatus.EXPIRED
+
+
+def test_a_countdown_says_when_it_ends_and_a_new_round_forgets_it(
+    game: Game,
+) -> None:
+    before = datetime.now(UTC)
+    grace = game.start("start_grace_period", 30)
+    wait_for(lambda: game.world.get(w.GRACE_STATUS) is GraceStatus.RUNNING)
+
+    ends_at = game.world.get(w.GRACE_ENDS_AT)
+    assert ends_at is not None
+    assert (
+        before + timedelta(seconds=30)
+        <= ends_at
+        <= datetime.now(UTC) + timedelta(seconds=30)
+    )
+
+    game("end_round", "guessed")
+    grace.result(5)
+    game("start_round")
+
+    assert game.world.get(w.GRACE_ENDS_AT) is None
 
 
 # --- The drawing ----------------------------------------------------------------------------------
