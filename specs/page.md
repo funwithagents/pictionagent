@@ -44,10 +44,12 @@ What the players need, and nothing that can show the secret before the round is 
    - The reveal is drawn as HTML (the picture inlined as a data URI), not as a Gradio image, so that the two squares match.
 3. **The countdown**, over the canvas's top-right corner while the grace period runs: a badge with ⏱ and the seconds left, dark, then red for the last five seconds. It is its own element laid over the canvas, so each second redraws the badge alone. It is gone once the countdown ends or is stopped.
 4. **The subtitles**, one row under the board, the page's whole width, in two halves:
-   - on the left, 🤖 what the host last said, written or spoken, from the moment its line is complete;
-   - on the right, 👤 what the players said: while they speak, the recogniser's partial text, in italics; otherwise their last line, spoken or typed.
+   - on the left, under a 🤖, what the host last said, written or spoken, from the moment its line is complete;
+   - on the right, under a 👤, what the players said: while they speak, the recogniser's partial text, in italics; otherwise their last line, spoken or typed.
 
-   Each half keeps two lines' height and cuts its text there, said or not, so the board never moves when someone speaks; the board is sized to leave the row its room. A half with nothing said yet is drawn empty. The row is its own element, so that a new partial redraws it and not the drawing. It shows what the host says in every setup, which is how a typed game, with no voice, reads the host on the Game tab.
+   The two emoji are badges on the top edge of their half, not part of the text: they take none of its room, and name each half before anything is said in it.
+
+   Each half keeps the same height, two lines of the largest font (20 px), said or not, so the board never moves when someone speaks; the board is sized to leave the row its room. **A longer text is drawn smaller until it fits**, down to 9 px, so a line is read whole and not cut. The page does that, not the server, since how many words a line holds depends on the window: a short script attached to the row (`FIT_SUBTITLES_JS`, Gradio's `js_on_load`) starts each half at the largest font and shrinks it while its text overflows its box, again whenever the text changes or the window is resized. Without the script, or under 9 px, a text too long is cut at the box. A half with nothing said yet holds its badge alone. The row is its own element, so that a new partial redraws it and not the drawing. It shows what the host says in every setup, which is how a typed game, with no voice, reads the host on the Game tab.
 
 #### The Control tab
 

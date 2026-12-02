@@ -37,9 +37,9 @@ CANVAS_DISPLAY_PX = 300
 REVEAL_HEIGHT = 180
 # On the Game tab the canvas and the reveal are squares as large as the row allows, and short
 # enough that the title, the tabs and the top line stay on screen with them.
-GAME_SIZE = "min(100%, calc(100vh - 340px))"
+GAME_SIZE = "min(100%, calc(100vh - 362px))"
 # Once revealed, both squares leave room under them for the item's name.
-GAME_REVEALED_SIZE = "min(100%, calc(100vh - 385px))"
+GAME_REVEALED_SIZE = "min(100%, calc(100vh - 407px))"
 # The page's own styles: Gradio's padding and footer trimmed, so the Game tab's board gets the
 # height. Inline in the page so that it carries them wherever it is launched.
 PAGE_STYLE = """<style>
@@ -160,38 +160,76 @@ def reveal_html(reveal: Reveal | None) -> str:
     )
 
 
-_CLAMPED = "display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden"
+# Each side of the subtitles keeps this height, said or not, so the board never moves: two lines
+# at the largest font. A longer text is drawn smaller, down to the smallest font, to fit in it.
+SUBTITLE_FONT_PX = 20
+SUBTITLE_MIN_FONT_PX = 9
+SUBTITLE_LINE_HEIGHT = 1.4
+SUBTITLE_HEIGHT_PX = round(2 * SUBTITLE_FONT_PX * SUBTITLE_LINE_HEIGHT)
+# Who speaks in each zone, drawn on its top edge.
+HOST_BADGE = "🤖"
+PLAYERS_BADGE = "👤"
+SUBTITLE_BADGE_PX = 22
 
-
-# Each side of the subtitles keeps two lines' height, said or not, so the board never moves.
-SUBTITLE_LINES = 2
+# Run once by Gradio on the subtitles' element (`js_on_load`): fits each side's text in its box,
+# now and whenever the text or the box's width changes. The server cannot do it: how many words a
+# line holds depends on the window. The text starts at the largest font and shrinks, one pixel at
+# a time, until it no longer overflows its box.
+FIT_SUBTITLES_JS = f"""
+if (!element.dataset.fitting) {{
+  element.dataset.fitting = "1";
+  const fit = () => {{
+    for (const text of element.querySelectorAll("[data-fit]")) {{
+      let size = {SUBTITLE_FONT_PX};
+      text.style.fontSize = size + "px";
+      while (size > {SUBTITLE_MIN_FONT_PX} && text.scrollHeight > text.clientHeight) {{
+        size -= 1;
+        text.style.fontSize = size + "px";
+      }}
+    }}
+  }};
+  new MutationObserver(fit).observe(element, {{childList: true, subtree: true, characterData: true}});
+  new ResizeObserver(fit).observe(element);
+  fit();
+}}
+"""
 
 
 def subtitles_html(lines: LinesView, speech: SpeechView | None) -> str:
-    """The subtitles under the Game board: the host's last line on the left, the players' on the
-    right (what they are saying, the partial text in italics, or else what they last said). The
-    whole row wide, the same height whether anything is said or not."""
+    """The subtitles under the Game board: the host's last line on the left under 🤖, the players'
+    on the right under 👤 (what they are saying, the partial text in italics, or else what they last said). The
+    whole row wide, the same height whether anything is said or not, however long the text: the
+    page shrinks a long text's font until it fits (``FIT_SUBTITLES_JS``)."""
     partial = speech.partial_text.strip() if speech is not None else ""
     if partial:
-        player = f"<em>{html.escape(partial, quote=False)}…</em> 👤"
+        player = f"<em>{html.escape(partial, quote=False)}…</em>"
     elif lines.player:
-        player = f"{html.escape(lines.player, quote=False)} 👤"
+        player = html.escape(lines.player, quote=False)
     else:
         player = ""
-    host = f"🤖 {html.escape(lines.host, quote=False)}" if lines.host else ""
-    height = f"{SUBTITLE_LINES * 1.4}em"
+    host = html.escape(lines.host, quote=False)
 
-    def side(text: str, align: str) -> str:
+    def side(text: str, align: str, who: str) -> str:
         shown = "background:rgba(255,255,255,0.08);border-radius:8px;" if text else ""
+        # Who speaks here, as a badge on the zone's top edge: out of the text, so it takes none
+        # of its room, and there before anything is said.
+        badge = (
+            f'<div style="position:absolute;top:-{SUBTITLE_BADGE_PX // 2}px;{align}:12px;'
+            f'font-size:{SUBTITLE_BADGE_PX}px;line-height:1">{who}</div>'
+        )
+        # The inner box is what `FIT_SUBTITLES_JS` fits: a fixed height, and a font that starts at
+        # the largest size. Without the script, a text too long is cut at the box.
         return (
-            f'<div style="flex:1;min-width:0;height:{height};padding:8px 14px;'
-            f'box-sizing:content-box;text-align:{align};{shown}">'
-            f'<div style="{_CLAMPED}">{text}</div></div>'
+            f'<div style="position:relative;flex:1;min-width:0;padding:14px 14px 8px;'
+            f'text-align:{align};{shown}">{badge}'
+            f'<div data-fit style="height:{SUBTITLE_HEIGHT_PX}px;overflow:hidden;'
+            f'font-size:{SUBTITLE_FONT_PX}px">{text}</div></div>'
         )
 
     return (
-        f'<div style="display:flex;gap:16px;'
-        f'font-size:20px;line-height:1.4">{side(host, "left")}{side(player, "right")}</div>'
+        f'<div style="display:flex;gap:16px;margin-top:{SUBTITLE_BADGE_PX // 2}px;'
+        f'line-height:{SUBTITLE_LINE_HEIGHT}">'
+        f"{side(host, 'left', HOST_BADGE)}{side(player, 'right', PLAYERS_BADGE)}</div>"
     )
 
 
@@ -375,7 +413,9 @@ def build_page(controller: GameController) -> gr.Blocks:
                     ) as reveal_column:
                         game_reveal = gr.HTML(first.game_reveal)
                 # Under the board: the host on the left, the players on the right.
-                game_subtitles = gr.HTML(first.game_subtitles, padding=False)
+                game_subtitles = gr.HTML(
+                    first.game_subtitles, padding=False, js_on_load=FIT_SUBTITLES_JS
+                )
 
             with gr.Tab("Control", id="control", render_children=True):
                 with gr.Row(visible=caps.hears_speech):
