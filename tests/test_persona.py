@@ -144,6 +144,24 @@ def test_a_robot_that_acts_is_told_how_to_move() -> None:
     assert "never speak and play an emotion in the same turn" in prompt
 
 
+def test_a_robot_that_acts_celebrates_every_right_guess() -> None:
+    acting = assemble_persona(
+        CHARACTER,
+        Capabilities(body="reachy", speaks_aloud=True, acts=True),
+        grace_seconds=10,
+    )
+    still = assemble_persona(
+        CHARACTER,
+        Capabilities(body="reachy", speaks_aloud=True, acts=False),
+        grace_seconds=10,
+    )
+
+    assert "Celebrate every right guess" in acting
+    assert '`end_round("guessed")`, and write a `<next>` note to celebrate' in acting
+    assert "Never answer an ordinary wrong guess with one" in acting
+    assert "Celebrate every right guess" not in still
+
+
 def test_a_robot_that_does_not_perceive_is_told_of_no_players_in_view() -> None:
     blind = assemble_persona(
         CHARACTER,
@@ -204,6 +222,21 @@ def test_every_command_of_the_round_is_taught() -> None:
     quoted = code_spans(fragment("game_rules"))
 
     assert game_command_names() - NOT_TAUGHT <= quoted
+
+
+def test_the_rules_ask_for_a_line_with_every_move() -> None:
+    rules = fragment("game_rules")
+
+    assert "every move you make comes with a short line in the same response" in rules
+    assert "when the drawing starts" in rules
+    assert "when the countdown starts" in rules
+
+
+def test_the_countdown_is_announced_with_its_length() -> None:
+    prompt = assemble_persona(CHARACTER, Capabilities(), grace_seconds=20)
+
+    assert "start_grace_period(20)` and, in the same response, announce it" in prompt
+    assert "20 seconds left to guess" in prompt
 
 
 def test_the_rules_keep_the_secret_out_of_every_word() -> None:

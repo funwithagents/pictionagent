@@ -3,10 +3,11 @@ matched structurally) with no robot, speaker or microphone behind it."""
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-from asr_engine.audio import AudioSource
+from asr_engine.audio import AudioFormat, AudioSource
 from wica import Command, OutputStream
 from wica_interaction.embodiment import (
     EMPTY_UTTERANCE,
@@ -164,3 +165,27 @@ class FakeASREngine:
                 end_reason="utterance" if final else None,
             )
         )
+
+
+class FakeAudioSource:
+    """An asr-engine ``AudioSource`` a test feeds chunk by chunk, from the loop it was started
+    on. It declares *audio_format* when given one."""
+
+    def __init__(self, audio_format: AudioFormat | None = None) -> None:
+        if audio_format is not None:
+            self.audio_format = audio_format
+        self.queue: asyncio.Queue[bytes] | None = None
+        self.starts = 0
+        self.stops = 0
+
+    def start(self) -> asyncio.Queue[bytes]:
+        self.starts += 1
+        self.queue = asyncio.Queue()
+        return self.queue
+
+    def stop(self) -> None:
+        self.stops += 1
+
+    def feed(self, chunk: bytes) -> None:
+        assert self.queue is not None, "the source was not started"
+        self.queue.put_nowait(chunk)

@@ -34,6 +34,8 @@ Out of scope: the entries these Commands read and write ([world.md](world.md)), 
 
 Each returns a short sentence the model reads as the result. A refusal is a returned sentence, never an exception: the host learns what to do instead.
 
+**Replies say what comes next.** A reply that moves the round on ends with the next move and what to tell the players about it, for example `generate_drawing`'s: "ready to draw. Now, in the same response: tell the players the drawing is starting and they can guess at any time, and call start_drawing." The model reads a Command's result right before its next step, and in play this steered it far more surely than the same rule in its system prompt: with the rule alone, two models still started the drawing and the countdown without a word. `start_drawing`'s reply on a finished drawing names the countdown, so `build_commands` takes `grace_seconds`.
+
 There is **no expressive Command** in the game. Whether the host can show an emotion depends on its body, and a body brings its own Commands.
 
 There is **no reveal Command**. The reveal is what the page shows once `round_outcome` is committed ([page.md](page.md)).

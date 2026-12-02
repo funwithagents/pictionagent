@@ -58,7 +58,7 @@ class Game:
         wait_for(lambda: self.world.get(w.GAME_PHASE) == phase)
 
     def open_and_generate(self, item: str = "giraffe") -> None:
-        assert self("set_category", "animals") == "Category set to Animals."
+        assert self("set_category", "animals").startswith("Category set to Animals.")
         self("set_item", item)
         assert self("generate_drawing").startswith("Generated a drawing of 4 points")
 
@@ -93,7 +93,7 @@ def test_a_guessed_round(slow_game: Game) -> None:
     assert game.world.get(w.DRAWING_STATUS) is DrawingStatus.STOPPED
     game.phase_is(GamePhase.DRAWING)
 
-    assert game("end_round", "guessed") == "Round ended (guessed)."
+    assert game("end_round", "guessed").startswith("Round ended (guessed).")
     assert game.world.get(w.ROUND_OUTCOME) is RoundOutcome.GUESSED
     game.phase_is(GamePhase.RESOLVED)
     assert 1 <= len(game.segments) < 4
@@ -103,7 +103,7 @@ def test_a_guessed_round(slow_game: Game) -> None:
 def test_a_revealed_round(game: Game) -> None:
     game.open_and_generate()
 
-    assert game("start_drawing") == "Drew all 4 segments."
+    assert game("start_drawing").startswith("Drew all 4 segments.")
     assert game.world.get(w.DRAWING_STATUS) is DrawingStatus.DONE
     game.phase_is(GamePhase.DRAWING)
     assert game.segments == segments_of(SQUARE)
@@ -112,7 +112,7 @@ def test_a_revealed_round(game: Game) -> None:
     assert game.world.get(w.GRACE_STATUS) is GraceStatus.EXPIRED
     game.phase_is(GamePhase.GRACE)
 
-    assert game("end_round", "revealed") == "Round ended (revealed)."
+    assert game("end_round", "revealed").startswith("Round ended (revealed).")
     game.phase_is(GamePhase.RESOLVED)
 
 
@@ -144,8 +144,34 @@ def test_a_second_round_keeps_the_category_and_starts_blank(game: Game) -> None:
 def test_set_category_accepts_any_casing_and_stores_the_canonical_form(
     game: Game,
 ) -> None:
-    assert game("set_category", "  vEHICLES ") == "Category set to Vehicles."
+    assert game("set_category", "  vEHICLES ").startswith("Category set to Vehicles.")
     assert game.world.get(w.SELECTED_CATEGORY) == "Vehicles"
+
+
+def test_each_reply_names_the_next_move_and_what_to_tell_the_players(
+    loop: asyncio.AbstractEventLoop, world: World
+) -> None:
+    game = Game(loop, world)
+    game.commands = {
+        fn.__name__: fn
+        for fn in build_commands(
+            world, game.drawer, generate=fixed_generate, grace_seconds=25
+        )
+    }
+
+    assert "set_item" in game("set_category", "Animals")
+    item = game("set_item", "giraffe")
+    assert "call generate_drawing" in item and "giraffe" not in item
+    generated = game("generate_drawing")
+    assert "tell the players the drawing is starting" in generated
+    assert "call start_drawing" in generated
+    drawn = game("start_drawing")
+    assert drawn.startswith("Drew all 4 segments.")
+    assert "25 seconds left to guess" in drawn
+    assert "start_grace_period(25)" in drawn
+    up = game("start_grace_period", 0)
+    assert "tell the players time is up" in up and 'end_round("revealed")' in up
+    assert "offer another round" in game("end_round", "revealed")
 
 
 def test_set_category_refuses_one_off_the_list(game: Game) -> None:
@@ -190,7 +216,7 @@ def test_end_round_refuses_an_unknown_outcome(game: Game) -> None:
 def test_end_round_is_first_writer_wins(game: Game) -> None:
     game.open_and_generate()
 
-    assert game("end_round", "guessed") == "Round ended (guessed)."
+    assert game("end_round", "guessed").startswith("Round ended (guessed).")
     assert "already over" in game("end_round", "revealed")
     assert game.world.get(w.ROUND_OUTCOME) is RoundOutcome.GUESSED
 
@@ -226,9 +252,7 @@ def test_end_round_stops_a_running_countdown(game: Game) -> None:
 def test_a_countdown_expires_on_its_own(game: Game) -> None:
     reply = game("start_grace_period", 0)
 
-    assert (
-        reply == "The 0-second grace period is up — reveal the item and end the round."
-    )
+    assert reply.startswith("The 0-second grace period is up.")
     assert game.world.get(w.GRACE_STATUS) is GraceStatus.EXPIRED
 
 

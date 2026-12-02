@@ -4,7 +4,7 @@
 agent, the game's World and Commands, the drawing — on an event loop of its own, and exposes it
 through a few synchronous verbs and one frozen snapshot. It contains no Gradio: the page reads
 ``snapshot()`` and ``body_view()``, mounts WICA's presenters it holds, and calls
-``submit_utterance``. The constructor builds and wires everything and starts nothing.
+``submit_utterance`` and ``set_muted``. The constructor builds and wires everything and starts nothing.
 
 Every part that can fail on a missing key, extra or device is caught into ``missing``, one line
 each, and the session goes on without it: the build never raises for those.
@@ -24,7 +24,6 @@ from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Protocol
 
-from asr_engine.audio import AudioSource
 from asr_engine.config import ASREngineConfig
 from wica import Wica, World
 from wica.config import ConfigError, WicaConfig, resolve_system_prompt
@@ -44,6 +43,7 @@ from pictionagent.config import GameConfig, PictionagentConfig, voiceless_comput
 from pictionagent.conversation import mask_secret, with_body_labels
 from pictionagent.drawer import Drawer
 from pictionagent.drawing_generator import generate_points
+from pictionagent.mic import MutableMic
 from pictionagent.persona import assemble_persona
 
 logger = logging.getLogger(__name__)
@@ -67,7 +67,7 @@ class AsrEngineLike(Protocol):
 
 
 BodyFactory = Callable[[BodyConfig], Embodiment]
-AsrEngineFactory = Callable[[ASREngineConfig, AudioSource | None], AsrEngineLike]
+AsrEngineFactory = Callable[[ASREngineConfig, MutableMic], AsrEngineLike]
 
 
 def build_body(config: BodyConfig) -> Embodiment:
@@ -81,13 +81,26 @@ def build_body(config: BodyConfig) -> Embodiment:
     return ComputerEmbodiment(config)
 
 
-def build_asr_engine(
-    config: ASREngineConfig, audio_source: AudioSource | None
-) -> AsrEngineLike:
-    """The speech-recognition engine over the body's mic, or over the default device without one."""
+def build_asr_engine(config: ASREngineConfig, mic: MutableMic) -> AsrEngineLike:
+    """The speech-recognition engine over *mic*: the body's mic inside it, or, when the body
+    supplies none, a capture of the configured input device that *mic* opens in the engine's
+    format (specs/session.md, "Muting the microphone")."""
+    from asr_engine.audio import AudioCapture
     from asr_engine.engine import ASREngine
 
-    return ASREngine(asr_config_for(config, audio_source), audio_source=audio_source)
+    if not mic.wraps_a_source and config.audio_source.type != "input-device":
+        # Not a microphone (a file): the engine reads it itself, and there is nothing to mute.
+        return ASREngine(config)
+    device = config.audio_source.device
+    engine = ASREngine(asr_config_for(config, mic), audio_source=mic)
+    mic.encoding = engine.audio_format.encoding
+    if not mic.wraps_a_source:
+        mic.use(
+            lambda: AudioCapture(
+                device, asyncio.get_running_loop(), engine.audio_format
+            )
+        )
+    return engine
 
 
 def _kind(config: BodyConfig) -> Body:
@@ -109,6 +122,7 @@ class SpeechView:
     running: bool
     mic_error: str | None
     partial_text: str
+    muted: bool = False
 
 
 @dataclass(frozen=True)
@@ -170,11 +184,14 @@ class GameController:
         kind = _kind(body_config)
 
         # 3. The ASR engine, before the persona: building it is where speech input can fail.
+        # It reads the mic through the one the players can mute.
         self._engine: AsrEngineLike | None = None
+        self._mic: MutableMic | None = None
         if config.asr is not None:
-            mic = self.body.mic if self.body is not None else None
+            mic = MutableMic(self.body.mic if self.body is not None else None)
             try:
                 self._engine = asr_engine_factory(config.asr, mic)
+                self._mic = mic
             except (ValueError, ImportError) as exc:
                 self.missing.append(f"Speech recognition: {exc}")
 
@@ -245,7 +262,15 @@ class GameController:
             self.wica.set_output_command(
                 voice if voice is not None else TextVoice().say
             )
-            for command in build_commands(self.world, self.drawer, generate=generate):  # type: ignore[arg-type]
+            world = (
+                self.wica.world
+            )  # the same World as self.world, never None with an agent
+            for command in build_commands(
+                world,
+                self.drawer,
+                generate=generate,
+                grace_seconds=self._game.grace_seconds,
+            ):
                 self.wica.register_command(command)
             if self.body is not None:
                 for command in self.body.commands():
@@ -264,6 +289,7 @@ class GameController:
         controller._loop_thread = None  # type: ignore[assignment]
         controller.body = None
         controller._engine = None
+        controller._mic = None
         controller.capabilities = Capabilities()
         controller.wica = None
         controller.world = None
@@ -392,6 +418,12 @@ class GameController:
         if text:
             self._deliver_utterance(text)
 
+    def set_muted(self, muted: bool) -> None:
+        """Mute or unmute the microphone: while muted the recogniser is fed silence, so nothing
+        said reaches the host. Nothing to do without speech input."""
+        if self._mic is not None:
+            self._mic.muted = muted
+
     def close(self) -> None:
         """Tear the session down; each step isolated and bounded. Safe twice, and on a
         controller never started or degraded."""
@@ -435,6 +467,7 @@ class GameController:
                 running=bool(status.get("running")),
                 mic_error=status.get("capture_error"),
                 partial_text=self.bridge.display_text,
+                muted=self._mic is not None and self._mic.muted,
             )
         return GameView(
             running=self.running,

@@ -34,11 +34,12 @@ So what the page shows is tested by driving the controller over fakes and callin
 One page, top to bottom:
 
 1. **The banner**, when the session has `missing` lines.
-2. **The game surface**, two columns:
+2. **The speech panel**, when the session hears speech: the recogniser's status and the mute button, at the top so the mute is always in reach.
+3. **The game surface**, two columns, the left one sized to be no taller than the conversation (the canvas shown at 300 px, the reveal's picture below it):
    - **Left: the round.** The canvas; above it the current category and the phase in plain words ("Drawing…", "10 seconds left to guess", "Round over"); once the round is resolved, the reveal next to the canvas: the picture the drawing was traced from and the item's name.
    - **Right: the conversation.** WICA's transcript panel: what the players said, and each of the host's reactions with its spoken lines, its private text and its Commands. Below it a text box and a Send button. Typing always works, whatever the modules.
-3. **The module panels**, for the capabilities the session has.
-4. **The debug panels**, behind a checkbox.
+4. **The body panel**, for a robot.
+5. **The debug panels**, behind a checkbox.
 
 ### The view
 
@@ -55,7 +56,7 @@ class GameView:
 | Part | Fields | From |
 |---|---|---|
 | `RoundView` | `segments`, `category`, `phase`, `outcome`, `reveal`, `version` | The board (below) |
-| `SpeechView` | `running`, `mic_error`, `partial_text` | The ASR bridge's status |
+| `SpeechView` | `running`, `mic_error`, `partial_text`, `muted` | The ASR bridge's status; the session's mute ([session.md](session.md)) |
 
 `GameController.body_view()` is separate: it returns the body's camera frame and status line, or `None` without a body. A frame is large and is read on its own timer, so that encoding it never delays the rest.
 
@@ -83,7 +84,8 @@ class GameView:
 | `canvas_svg` | `segments` | The segment list as inline SVG in the 512×512 space, scaled to the column |
 | `round_markdown` | `category`, `phase`, `outcome` | The category and the phase in plain words |
 | `reveal_view` | `reveal` | The image and the item's name, or nothing |
-| `speech_markdown` | `SpeechView` | The recogniser's status, the mic's health, the partial text |
+| `speech_markdown` | `SpeechView` | The recogniser's status, the mic's health, the partial text; when muted, that the host hears nothing until unmuted |
+| `mute_label` | `SpeechView` | The mute button's label: "Mute microphone", or "Unmute microphone" when muted |
 | `body_markdown` | `BodyView` | The body's status line |
 
 `render(view)` turns one `GameView` into every surface's content (`Surfaces`), and `changed(new, old)` says which differ from what a browser tab last received, kept per tab in a `gr.State`: the canvas and the reveal by `RoundView.version`, the others by their text. A timer tick sends only those, skipping the rest. Text from the session (a banner line, a category, what was heard) is escaped for Markdown, quotes left as they are.
@@ -117,8 +119,14 @@ Drawn only when the capability is there ([capabilities.md](capabilities.md)):
 
 | Panel | When | Shows |
 |---|---|---|
-| Speech | `hears_speech` | The recogniser's status, the mic's health, the partial text of what is being said |
+| Speech | `hears_speech` | The recogniser's status, the mic's health, the partial text of what is being said, and the mute button |
 | Body | `body` is `reachy` | The robot's view: its camera frame and its status line. The computer shows nothing of its own in v1: no camera without hand signs |
+
+### The mute button
+
+In the Speech panel, at the top of the page, one button mutes and unmutes the microphone. A click is a single call, `controller.set_muted(...)` with the opposite of the snapshot's `muted`, and the handler returns the new label and status so the click shows at once.
+
+The mute is the session's, so the button's label and the panel's status come from the snapshot like every other surface: a tab where the button was not clicked catches up on its next tick. A stopped microphone is reported ahead of the mute.
 
 ### The debug panels
 

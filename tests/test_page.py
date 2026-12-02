@@ -22,6 +22,7 @@ from pictionagent.page import (
     build_page,
     canvas_svg,
     changed,
+    mute_label,
     render,
     reveal_view,
     round_markdown,
@@ -115,6 +116,23 @@ def test_speech_says_whether_it_listens_and_what_it_hears() -> None:
     assert "microphone stopped" in dead and "device lost" in dead
 
 
+def test_a_muted_microphone_is_said_and_the_button_offers_to_unmute() -> None:
+    muted = SpeechView(True, None, "", muted=True)
+    listening = SpeechView(True, None, "")
+
+    assert "Muted" in speech_markdown(muted)
+    assert "Listening" not in speech_markdown(muted)
+    assert mute_label(muted) == "Unmute microphone"
+    assert mute_label(listening) == "Mute microphone"
+
+
+def test_a_stopped_microphone_is_reported_ahead_of_the_mute() -> None:
+    dead = speech_markdown(SpeechView(True, "device lost", "", muted=True))
+
+    assert "microphone stopped" in dead
+    assert "Muted" not in dead
+
+
 def test_the_body_shows_its_status() -> None:
     text = body_markdown(
         BodyView(name="Reachy Mini", view=EmbodimentView(status="2 users"))
@@ -146,6 +164,30 @@ def test_a_new_segment_sends_the_canvas() -> None:
 
     assert values["canvas"] is not UNCHANGED
     assert "<line" in values["canvas"]
+    assert values["banner"] is UNCHANGED
+
+
+def test_muting_sends_the_button_and_the_speech_status_only() -> None:
+    def hearing(muted: bool) -> GameView:
+        return GameView(
+            running=True,
+            missing=(),
+            capabilities=Capabilities(hears_speech=True),
+            round=RoundView(),
+            speech=SpeechView(True, None, "", muted=muted),
+        )
+
+    values = dict(
+        zip(
+            SURFACE_FIELDS,
+            changed(render(hearing(True)), render(hearing(False))),
+            strict=True,
+        )
+    )
+
+    assert values["mute_label"] == "Unmute microphone"
+    assert "Muted" in values["speech"]
+    assert values["canvas"] is UNCHANGED
     assert values["banner"] is UNCHANGED
 
 

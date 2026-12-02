@@ -35,6 +35,7 @@ Where things live. This is a coarse, module-level map — for the full file inve
 | `src/pictionagent/capabilities.py` | What a session can do, computed from what actually came up | [capabilities.md](specs/capabilities.md) |
 | `src/pictionagent/persona.py` | The system prompt assembled per session from the character and the packaged fragments (`persona/*.md`) | [persona.md](specs/persona.md), [game.md](specs/game.md) |
 | `src/pictionagent/controller.py` | The `GameController`: builds, starts and closes one session; the one object the page talks to | [session.md](specs/session.md), [page.md](specs/page.md) |
+| `src/pictionagent/mic.py` | The microphone the players can mute: the audio source the ASR engine reads, silent while muted | [session.md](specs/session.md) |
 | `src/pictionagent/board.py` | The round as the page shows it: segments, category, phase, the reveal once resolved | [page.md](specs/page.md) |
 | `src/pictionagent/conversation.py` | How the game reads in WICA's transcript, the secret masked | [page.md](specs/page.md) |
 | `src/pictionagent/page.py` | The Gradio page: pure render functions over the controller's snapshot, and the thin Blocks that mount them and WICA's panels | [page.md](specs/page.md) |

@@ -18,7 +18,7 @@ from wica import Event
 
 # The default pace of one segment, in milliseconds. It stands in for a physical tool's motion and
 # gives the drawing its progressive "being drawn" feel; `Drawer(delay_ms=0)` disables it for tests.
-SEGMENT_DELAY_MS: float = 40.0
+SEGMENT_DELAY_MS: float = 250.0
 
 
 class Point(NamedTuple):

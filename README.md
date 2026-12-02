@@ -10,6 +10,8 @@ The same game runs in three setups, chosen by which sections the config file has
 | **Computer, spoken** | Speak your guesses; the host talks back through the speakers | `config.computer-voice.example.json` |
 | **Reachy Mini** | The host is a Reachy Mini robot (or its simulator): it talks, moves and sees you | `config.reachy.example.json` |
 
+When the host hears you, the page has a **Mute microphone** button: while muted, nothing you say reaches the host, and typing still works.
+
 It is built on [WICA](https://github.com/funwithagents/wica-framework), and on [WICA Interaction](https://github.com/funwithagents/wica-interaction) for the voices, the microphone and the robot.
 
 ## Install

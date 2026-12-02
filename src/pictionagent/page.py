@@ -29,6 +29,9 @@ TITLE = "Pictionagent"
 REFRESH_S = 0.2
 CANVAS_SIZE = 512
 CONVERSATION_HEIGHT = 520
+# On screen the canvas and the reveal's picture stack in one column no taller than the conversation.
+CANVAS_DISPLAY_PX = 300
+REVEAL_HEIGHT = 180
 
 # --- Render functions -----------------------------------------------------------------------------
 
@@ -51,7 +54,7 @@ def canvas_svg(segments: tuple[Segment, ...] | list[Segment]) -> str:
     )
     return (
         f'<svg viewBox="0 0 {CANVAS_SIZE} {CANVAS_SIZE}" xmlns="http://www.w3.org/2000/svg" '
-        'style="width:100%;max-width:512px;aspect-ratio:1;background:#fff;'
+        f'style="width:100%;max-width:{CANVAS_DISPLAY_PX}px;aspect-ratio:1;background:#fff;'
         'border:1px solid #ccc;border-radius:8px">'
         '<g stroke="#111" stroke-width="4" stroke-linecap="round" fill="none">'
         f"{lines}</g></svg>"
@@ -100,6 +103,8 @@ def speech_markdown(speech: SpeechView) -> str:
         status = (
             f"⚠️ The microphone stopped: {html.escape(speech.mic_error, quote=False)}"
         )
+    elif speech.muted:
+        status = "🔇 Muted: the host hears nothing until you unmute"
     elif speech.running:
         status = "🟢 Listening"
     else:
@@ -108,6 +113,11 @@ def speech_markdown(speech: SpeechView) -> str:
         html.escape(speech.partial_text, quote=False) if speech.partial_text else "…"
     )
     return f"**Speech:** {status}\n\n_Hearing:_ {heard}"
+
+
+def mute_label(speech: SpeechView) -> str:
+    """The mute button's label: what a click does."""
+    return "Unmute microphone" if speech.muted else "Mute microphone"
 
 
 def body_markdown(body: BodyView) -> str:
@@ -127,6 +137,7 @@ class Surfaces:
     reveal_text: str = ""
     reveal_image: Image.Image | None = None
     speech: str = ""
+    mute_label: str = ""
     round_version: int = -1
 
 
@@ -141,12 +152,21 @@ def render(view: GameView) -> Surfaces:
         reveal_text=reveal_text,
         reveal_image=reveal_image,
         speech=speech_markdown(view.speech) if view.speech is not None else "",
+        mute_label=mute_label(view.speech) if view.speech is not None else "",
         round_version=current.version,
     )
 
 
 # The order `changed` returns the surfaces in, which is the order of the timer's outputs.
-SURFACE_FIELDS = ("banner", "round", "canvas", "reveal_text", "reveal_image", "speech")
+SURFACE_FIELDS = (
+    "banner",
+    "round",
+    "canvas",
+    "reveal_text",
+    "reveal_image",
+    "speech",
+    "mute_label",
+)
 
 UNCHANGED = object()
 
@@ -184,6 +204,11 @@ def build_page(controller: GameController) -> gr.Blocks:
         gr.Markdown(f"# {TITLE}")
         banner = gr.Markdown(first.banner)
 
+        # The mute is at the top, in reach whatever the page is scrolled to.
+        with gr.Row(visible=caps.hears_speech):
+            speech = gr.Markdown(first.speech)
+            mute = gr.Button(first.mute_label or "Mute microphone", scale=0)
+
         with gr.Row(equal_height=False):
             with gr.Column(scale=1):
                 round_line = gr.Markdown(first.round)
@@ -194,7 +219,7 @@ def build_page(controller: GameController) -> gr.Blocks:
                     type="pil",
                     label="What it was",
                     interactive=False,
-                    height=256,
+                    height=REVEAL_HEIGHT,
                 )
             with gr.Column(scale=1):
                 if controller.transcript is not None:
@@ -210,8 +235,6 @@ def build_page(controller: GameController) -> gr.Blocks:
                         scale=5,
                     )
                     send = gr.Button("Send", variant="primary", scale=1)
-
-        speech = gr.Markdown(first.speech, visible=caps.hears_speech)
 
         body_image: gr.Image | None = None
         body_status: gr.Markdown | None = None
@@ -245,14 +268,31 @@ def build_page(controller: GameController) -> gr.Blocks:
             controller.submit_utterance(text)
             return ""
 
+        def on_mute() -> tuple[str, str]:
+            heard = controller.snapshot().speech
+            if heard is not None:
+                controller.set_muted(not heard.muted)
+            now = render(controller.snapshot())
+            return now.mute_label, now.speech
+
         def tick(previous: Surfaces | None) -> list[Any]:
             surfaces = render(controller.snapshot())
             return [*_skip(changed(surfaces, previous)), surfaces]
 
-        outputs = [banner, round_line, canvas, reveal_text, reveal_image, speech, last]
+        outputs = [
+            banner,
+            round_line,
+            canvas,
+            reveal_text,
+            reveal_image,
+            speech,
+            mute,
+            last,
+        ]
         # Gradio's dynamic event methods are not in its stubs, hence the narrow ignores.
         send.click(on_send, inputs=message, outputs=message)  # pyright: ignore[reportAttributeAccessIssue]
         message.submit(on_send, inputs=message, outputs=message)  # pyright: ignore[reportAttributeAccessIssue]
+        mute.click(on_mute, outputs=[mute, speech])  # pyright: ignore[reportAttributeAccessIssue]
         show_debug.change(  # pyright: ignore[reportAttributeAccessIssue]
             lambda show: gr.update(visible=show),
             inputs=show_debug,

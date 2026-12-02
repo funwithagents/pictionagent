@@ -63,8 +63,8 @@ A file breaking one is refused by the loader, with a message naming the rule.
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `categories` | list of non-empty strings, at least one, no duplicates ignoring case | `["Animals", "Monuments", "Vehicles"]` | The fixed list the host chooses from ([game.md](game.md)) |
-| `grace_seconds` | integer, 1 to 120 | `10` | The countdown after the drawing ([game.md](game.md)) |
-| `segment_delay_ms` | number, 0 or more | `40` | The pace of each drawn segment ([drawing.md](drawing.md)) |
+| `grace_seconds` | integer, 1 to 120 | `20` | The countdown after the drawing ([game.md](game.md)) |
+| `segment_delay_ms` | number, 0 or more | `250` | The pace of each drawn segment ([drawing.md](drawing.md)) |
 | `n_points` | integer, 3 to 500 | `60` | How many points a drawing is resampled to |
 | `hf_token_env` | string | `"PICTIONAGENT_HF_TOKEN"` | The environment variable holding the Hugging Face token used to generate drawings |
 

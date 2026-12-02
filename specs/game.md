@@ -64,8 +64,8 @@ Two properties keep the host from losing its place:
 
 Round time is the drawing time plus the grace duration; guessing is open during both.
 
-- **Drawing time** is the sum of the per-segment paces ([drawing.md](drawing.md)).
-- **Grace duration** is the `grace_seconds` field of the `game` section, default 10. The host passes it to `start_grace_period(seconds)` and says it to the players; the game-rules fragment is rendered with the configured value, so the two agree.
+- **Drawing time** is the sum of the per-segment paces ([drawing.md](drawing.md)): about fifteen seconds at the defaults.
+- **Grace duration** is the `grace_seconds` field of the `game` section, default 20. The host passes it to `start_grace_period(seconds)` and says it to the players; the game-rules fragment is rendered with the configured value, so the two agree.
 - The two timed moments, the drawing finishing and the grace expiring, are not separate inputs. They reach the host as the **completions** of the long-running `start_drawing` and `start_grace_period` Commands.
 
 ### Resolution
@@ -76,6 +76,12 @@ Resolution is safe by construction, not by perfect sequencing ([commands.md](com
 
 The reveal rides `end_round`, so the host cannot narrate after it and then reveal. It is taught to do its "here is what I drew" build-up just before the call.
 
+### The host talks the players through it
+
+The players see the canvas and hear (or read) the host; they never see its Commands. So **every move comes with a short line, in the same response**, saying what the host is doing or what happens next: the category settled, an item chosen (never named), the drawing being prepared, the drawing starting, a guess judged, the drawing finished and the countdown started with how many seconds are left, time up, the reveal. A move made silently leaves the players wondering what is happening. The lines stay short, one sentence each, and never name the item before the round is over.
+
+Two moments are announced without fail: **the start of the drawing**, and **the start of the countdown**, with its length in seconds.
+
 ### The secret
 
 The item is secret until the round is resolved. The host never says or spells it, whatever the players ask; hints about the drawing are fine. It never writes it anywhere in its response either, private text included, since the conversation shows that text: the item goes into `set_item` and nowhere else. The picture the drawing was traced from is part of the secret. Redacting both on the players' screen is the page's job ([page.md](page.md), "The secret").
@@ -85,11 +91,12 @@ The item is secret until the round is resolved. The host never says or spells it
 `persona/game_rules.md` teaches, in this order:
 
 1. that the host drives the game and reads every utterance in the light of the current phase;
-2. each phase and the Commands to reach for in it, in the order above;
-3. how to judge a guess, and the stop-then-end habit on a correct one;
-4. that `end_round` reveals the picture, so the build-up comes before it;
-5. the secret rule;
-6. how to stop when the players ask.
+2. that every move comes with a short line saying what it is doing;
+3. each phase and the Commands to reach for in it, in the order above, with what to say at each step;
+4. how to judge a guess, and the stop-then-end habit on a correct one;
+5. that `end_round` reveals the picture, so the build-up comes before it;
+6. the secret rule;
+7. how to stop when the players ask.
 
 It names Commands and World entries exactly as [commands.md](commands.md) and [world.md](world.md) do. It says nothing about how the host speaks, hears or moves: that is the capability fragments' ([persona.md](persona.md)). It contains one placeholder, `{grace_seconds}`.
 
@@ -97,4 +104,4 @@ It names Commands and World entries exactly as [commands.md](commands.md) and [w
 
 - **Scoring and player identities.** `end_round`'s outcome is the hook a score would build on; with a robot that sees the players, who guessed could be tracked. Deferred.
 - **Guesses lost mid-step.** An utterance arriving while the host is reasoning is dropped by WICA. Accepted for v1; the reasoning steps are short. Worth revisiting if play shows it matters.
-- **Tunable defaults.** The category list and the 10-second grace are starting points to adjust once rounds are played.
+- **Tunable defaults.** The category list, the 15-second drawing and the 20-second grace are starting points to adjust as rounds are played.

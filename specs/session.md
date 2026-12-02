@@ -1,8 +1,10 @@
 ---
 code:
   - src/pictionagent/controller.py
+  - src/pictionagent/mic.py
 tests:
   - tests/test_controller.py
+  - tests/test_mic.py
   - tests/host.py
 ---
 
@@ -32,6 +34,7 @@ class GameController:
     def close(self) -> None
 
     def submit_utterance(self, text: str) -> None
+    def set_muted(self, muted: bool) -> None
     def snapshot(self) -> GameView
     def body_view(self) -> BodyView | None
 
@@ -53,7 +56,7 @@ The constructor works in this order. Each step that can fail on a missing key, e
 
 1. **The loop.** A fresh event loop on a daemon thread. WICA gives no access to a loop it creates, so the controller owns one and hands it to WICA: the body's coroutines, the ASR engine and the agent must share it.
 2. **The body.** From `config.body`: a `ReachyEmbodiment`, or a `ComputerEmbodiment`, with or without a voice. It is entered on the loop. If the robot cannot be entered, the reason goes to `missing` and the computer is entered instead, without a voice, so the game stays playable by typing. Only if the computer itself cannot be entered does the session go on with no body. After a successful enter, the body's own `missing` lines are added.
-3. **The ASR engine**, when the config has an `asr` section. It reads the body's `mic`, or opens the default device itself when the body supplies none (the computer without audio processing). Constructing it is where speech input can fail, so it comes before the persona.
+3. **The ASR engine**, when the config has an `asr` section. It reads the session's mutable mic ("Muting the microphone", below), which wraps the body's `mic`, or a capture of the configured input device when the body supplies none (the computer without audio processing). Constructing it is where speech input can fail, so it comes before the persona.
 4. **Capabilities**, from what came up so far ([capabilities.md](capabilities.md)).
 5. **The persona**, assembled from the host's character file, the capabilities, the grace duration and the body's addendum ([persona.md](persona.md)), and set on the WICA config as an inline system prompt.
 6. **The agent**: `Wica.init(config, loop=loop)`. A missing key, an unreadable character file or a missing provider extra goes to `missing` and leaves the session without an agent.
@@ -85,6 +88,28 @@ Nothing is started without an agent: there is nothing to deliver to.
 ### The player's utterance
 
 `submit_utterance(text)` is the typed path: it strips the text, ignores an empty line, and writes `player_utterance`. The ASR bridge's closed segments write the same entry, including an empty one. Both are dropped while the agent is not running.
+
+### Muting the microphone
+
+The players can mute the microphone from the page, talk among themselves, and unmute: nothing said in between reaches the host. `set_muted(muted)` is the verb; `SpeechView.muted` is what the page reads back ([page.md](page.md)).
+
+Muting acts on the audio, upstream of the recogniser, and touches nothing else. `mic.py` holds a `MutableMic`: an audio source that wraps another one and is what the ASR engine is given in every setup.
+
+- **Unmuted**, each chunk of the wrapped source passes through unchanged.
+- **Muted**, each chunk is replaced by silence of the same length, in the same format and at the same rhythm. The recogniser keeps receiving a continuous stream, so its connection stays up and unmuting is immediate; it simply hears a silent room.
+
+The engine, the bridge and the delivery to `player_utterance` are the same muted or not, and none of them knows about the mute.
+
+What follows from it:
+
+- **Words are discarded, not held back.** What is said while muted is never recognised; unmuting replays nothing.
+- **A sentence cut by the mute ends there.** Silence closes the utterance in progress, and what was said before muting is delivered as usual.
+- **Only hearing is muted.** Typing still works, the host still speaks, the robot still sees the players.
+- **It is the session's, not a browser tab's.** Every open page shows the same state. A session starts unmuted; the mute is not in the config.
+- **The host is not told.** Muted players are, to the host, silent players; the persona does not change.
+- **Without speech input** (`hears_speech` false) there is no mic to mute and `set_muted` does nothing.
+
+The wrapped source is the body's `mic` when it supplies one (the robot's, the computer's processed one). When it supplies none, the engine would open the input device itself, out of the session's reach; so the mutable mic opens that capture instead, on the device the `asr` section names and in the format the engine expects. The engine is then built over a supplied source in every setup with a microphone. The one exception is an `asr` section that reads a file instead of a device: the engine reads it itself, and the mute has nothing to act on.
 
 ### Without a voice
 
@@ -124,4 +149,5 @@ The host in those tests is WICA's fake model made reactive (`tests/host.py`): in
 
 ## Open questions
 
+- **Starting muted.** A config key to start a session muted, for a noisy room, is not there; to add if wanted.
 - **Start and stop from the page.** One session per process means a config change needs a relaunch. A session the page starts and stops, with the config edited on the page, is deferred; it would add a cycle object above the controller without changing it.

@@ -29,7 +29,7 @@ from pictionagent.controller import GameController
 from pictionagent.conversation import HIDDEN
 from pictionagent.drawer import segments_of
 from pictionagent.world import GamePhase, RoundOutcome
-from tests.fakes import FakeASREngine, FakeEmbodiment, FakeInput
+from tests.fakes import FakeASREngine, FakeAudioSource, FakeEmbodiment, FakeInput
 from tests.host import Host, install
 from tests.support import SQUARE, fixed_generate, wait_for
 
@@ -363,7 +363,8 @@ def test_a_closed_speech_segment_is_what_the_player_said(
     controller.start()
     assert controller.capabilities.hears_speech
     assert engine.started
-    assert session.mics == [None]  # no body: the engine opens the default device
+    # The computer supplies no mic: the one handed to the engine opens the device itself.
+    assert [mic.wraps_a_source for mic in session.mics] == [False]
     loop = controller._loop  # pyright: ignore[reportPrivateUsage]
 
     asyncio.run_coroutine_threadsafe(engine.hear("let's pl", final=False), loop).result(
@@ -379,6 +380,71 @@ def test_a_closed_speech_segment_is_what_the_player_said(
 
     wait_for(lambda: session.round().category == "Animals", timeout=ROUND_TIMEOUT)
     assert "written down by speech recognition" in session.persona()
+
+
+def test_a_muted_microphone_feeds_the_recogniser_silence(
+    sessions: Callable[..., Session],
+) -> None:
+    source = FakeAudioSource()
+    session = sessions(body=FakeEmbodiment(mic=source), engine=FakeASREngine())
+    controller = session.controller
+    controller.start()
+    loop = controller._loop  # pyright: ignore[reportPrivateUsage]
+    (mic,) = session.mics
+    assert mic.wraps_a_source
+
+    async def hear(chunks: list[bytes]) -> list[bytes]:
+        """What the recogniser reads when the body's mic produces *chunks*."""
+        heard = mic.start()
+        try:
+            for chunk in chunks:
+                source.feed(chunk)
+            return [await heard.get() for _ in chunks]
+        finally:
+            mic.stop()
+
+    def heard(chunks: list[bytes]) -> list[bytes]:
+        return asyncio.run_coroutine_threadsafe(hear(chunks), loop).result(2)
+
+    assert controller.snapshot().speech.muted is False  # type: ignore[union-attr]
+    assert heard([b"\x01\x02\x03\x04"]) == [b"\x01\x02\x03\x04"]
+
+    controller.set_muted(True)
+    assert controller.snapshot().speech.muted is True  # type: ignore[union-attr]
+    assert heard([b"\x01\x02\x03\x04", b"\x05\x06"]) == [bytes(4), bytes(2)]
+
+    controller.set_muted(False)
+    assert controller.snapshot().speech.muted is False  # type: ignore[union-attr]
+    assert heard([b"\x07\x08"]) == [b"\x07\x08"]
+
+
+def test_what_the_recogniser_closes_while_muted_is_still_delivered(
+    sessions: Callable[..., Session],
+) -> None:
+    """The mute acts on the audio alone: the sentence the mute cut short reaches the host."""
+    engine = FakeASREngine()
+    session = sessions(engine=engine)
+    controller = session.controller
+    controller.start()
+    controller.set_muted(True)
+    loop = controller._loop  # pyright: ignore[reportPrivateUsage]
+
+    asyncio.run_coroutine_threadsafe(engine.hear("Let's play!"), loop).result(2)
+
+    wait_for(lambda: session.round().category == "Animals", timeout=ROUND_TIMEOUT)
+
+
+def test_muting_without_speech_input_changes_nothing(
+    sessions: Callable[..., Session],
+) -> None:
+    session = sessions()
+    session.controller.start()
+
+    session.controller.set_muted(True)
+
+    assert session.controller.snapshot().speech is None
+    session.say("Let's play!")
+    wait_for(lambda: session.round().category == "Animals", timeout=ROUND_TIMEOUT)
 
 
 def test_an_empty_typed_line_wakes_nobody(sessions: Callable[..., Session]) -> None:
