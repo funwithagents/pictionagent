@@ -3,7 +3,8 @@
 Inference, the subject's silhouette is isolated from the background and its outline traced, and
 the outline is resampled by arc length.
 
-Only ``_generate_image`` touches the network; the outline extraction and the resampling are local,
+Only ``_generate_image`` touches the network (``_first_image`` calls it, twice when the provider
+stalls); the outline extraction and the resampling are local,
 so the fast tests fake that one function and run the rest for real. The token is an argument: the
 generator reads no environment variable (the session resolves it from the variable the `game`
 section names).
@@ -11,12 +12,14 @@ section names).
 
 from __future__ import annotations
 
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from typing import Literal
 
 import cv2
 import numpy as np
 from huggingface_hub import InferenceClient
+from huggingface_hub.errors import InferenceTimeoutError
 from PIL import Image
 
 from pictionagent.drawer import Point
@@ -37,8 +40,14 @@ IMAGE_GENERATION_INFERENCE_PROVIDER: Literal["fal-ai"] = "fal-ai"
 IMAGE_GENERATION_MODEL_ID = "Tongyi-MAI/Z-Image-Turbo"
 IMAGE_SIZE = 512
 DEFAULT_N_POINTS = 60
-# The model sometimes returns an image with no traceable outline; it is regenerated this many times.
+# The model sometimes returns an image with no traceable outline, and the provider sometimes
+# stalls; the image is generated again, up to this many times in all.
 MAX_GENERATION_ATTEMPTS = 5
+# An image comes back in 2 to 3.5 s; now and then a call stalls for 10 s and more. A call still
+# unanswered after HEDGE_AFTER_S is doubled by a second one and the first answer wins; a call is
+# abandoned altogether after IMAGE_TIMEOUT_S.
+HEDGE_AFTER_S = 4.0
+IMAGE_TIMEOUT_S = 10.0
 
 # A full drawing, shown at the reveal, yet easy to isolate: one subject, a bold outline, and
 # nothing else on a plain background.
@@ -64,7 +73,9 @@ _MAX_COVERAGE = 0.9
 def _generate_image(concept: str, hf_token: str | None) -> Image.Image:
     """The concept as a 512x512 Z-Image-Turbo image. The one network call."""
     client = InferenceClient(
-        provider=IMAGE_GENERATION_INFERENCE_PROVIDER, token=hf_token
+        provider=IMAGE_GENERATION_INFERENCE_PROVIDER,
+        token=hf_token,
+        timeout=IMAGE_TIMEOUT_S,
     )
     return client.text_to_image(
         prompt=_PROMPT_TEMPLATE.format(concept=concept),
@@ -72,6 +83,29 @@ def _generate_image(concept: str, hf_token: str | None) -> Image.Image:
         height=IMAGE_SIZE,
         width=IMAGE_SIZE,
     )
+
+
+def _first_image(concept: str, hf_token: str | None) -> Image.Image:
+    """The concept as an image, from the first of up to two calls to answer: the second is made
+    only when the first has not answered after ``HEDGE_AFTER_S``. Raises the first call's error
+    when no call succeeds. The slower call is left to finish on its own, its image unused."""
+    pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="drawing-image")
+    try:
+        calls: list[Future[Image.Image]] = [
+            pool.submit(_generate_image, concept, hf_token)
+        ]
+        done, _ = wait(calls, timeout=HEDGE_AFTER_S)
+        if not done:
+            calls.append(pool.submit(_generate_image, concept, hf_token))
+        pending = set(calls)
+        while pending:
+            done, pending = wait(pending, return_when=FIRST_COMPLETED)
+            for call in done:
+                if call.exception() is None:
+                    return call.result()
+        return calls[0].result()  # no call succeeded: raises the first one's error
+    finally:
+        pool.shutdown(wait=False)
 
 
 def _ellipse(size: int) -> np.ndarray:
@@ -164,18 +198,19 @@ def generate_points(
 ) -> GeneratedDrawing:
     """*concept* as a drawing of exactly *n_points* points, and the image it was traced from.
 
-    A blank image (no traceable outline) is regenerated, up to ``MAX_GENERATION_ATTEMPTS`` times;
-    ``ValueError`` only if every attempt is blank. Network failures propagate as raised."""
-    last_error: ValueError | None = None
+    An image with no traceable outline, and a call the provider stalls on, are made again, up to
+    ``MAX_GENERATION_ATTEMPTS`` times in all; ``ValueError`` only if every attempt fails that way.
+    Other network failures propagate as raised."""
+    last_error: Exception | None = None
     for _ in range(MAX_GENERATION_ATTEMPTS):
-        image = _generate_image(concept, hf_token)
         try:
+            image = _first_image(concept, hf_token)
             outline = extract_outline(image)
-        except ValueError as exc:
+        except (ValueError, InferenceTimeoutError) as exc:
             last_error = exc
             continue
         return GeneratedDrawing(points=resample_closed(outline, n_points), image=image)
     raise ValueError(
-        f"no traceable outline after {MAX_GENERATION_ATTEMPTS} generation attempts "
+        f"no traceable drawing after {MAX_GENERATION_ATTEMPTS} generation attempts "
         f"for {concept!r}"
     ) from last_error

@@ -17,6 +17,7 @@ Implements `specs/drawing.md` ("The generator"): the image comes from a faster m
 2. Replace the prompt: a simple flat cartoon, one whole centered subject, bold black outline, plain white background, nothing else.
 3. Replace the extraction: background from the border's colour, the drawing as what differs from it, gaps closed as little as it takes, the enclosed areas filled, specks dropped, separate parts joined, the outer contour traced. An image with no subject or no plain background raises, and is generated again.
 4. Tests for each failure the first extraction had, on drawn images.
+5. A slow image call doubled after 4 s, the first answer winning, and a timeout on each call (added after calls stalled for 12 and 16 s in timed rounds).
 
 ## Verification
 

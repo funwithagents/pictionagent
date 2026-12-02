@@ -56,7 +56,8 @@ The pipeline, adapted from the public `concept-to-drawing-points` Space:
 An image with no subject, or whose subject covers more than 90% of it (a frame, a filled background), has no traceable outline.
 
 - **One call, two outputs.** It returns the points and the image they were traced from. The points drive playback; the image is kept for the end-of-round reveal. Returning both avoids a second generation.
-- **Untraceable images are retried.** The model sometimes returns an image with no traceable outline (blank, or framed). `generate_points` regenerates up to `MAX_GENERATION_ATTEMPTS = 5` times and raises only if every attempt is blank.
+- **A slow call is doubled.** An image comes back in 2 to 3.5 s, but now and then the provider stalls for 10 s and more (seen three times in about a hundred calls), while a fresh call made meanwhile answers normally. So a call still unanswered after `HEDGE_AFTER_S = 4` is doubled by a second one, and the first answer wins (`_first_image`): a stall costs about 6 s instead of 12 and more. A call is abandoned after `IMAGE_TIMEOUT_S = 10`; when both calls are, the attempt counts as one of those below.
+- **Untraceable images are retried.** The model sometimes returns an image with no traceable outline (blank, or framed). `generate_points` makes up to `MAX_GENERATION_ATTEMPTS = 5` attempts in all and raises only if every one is untraceable or stalled.
 - **The token is an argument.** The generator reads no environment variable. The session resolves the token from the variable the `game` section names ([configuration.md](configuration.md)) and binds it.
 - **Only the image call touches the network.** The outline extraction and the resampling are local. The fast tests fake the image call alone and run the real extraction; the live test skips without the token ([testing.md](testing.md)).
 

@@ -4,8 +4,11 @@ faked: the outline extraction and the resampling run for real."""
 from __future__ import annotations
 
 import math
+import threading
+from collections.abc import Sequence
 
 import pytest
+from huggingface_hub.errors import InferenceTimeoutError
 from PIL import Image, ImageDraw
 
 from pictionagent import drawing_generator
@@ -32,15 +35,19 @@ def blank_image() -> Image.Image:
 
 
 def fake_images(
-    monkeypatch: pytest.MonkeyPatch, images: list[Image.Image]
+    monkeypatch: pytest.MonkeyPatch, images: Sequence[Image.Image | Exception]
 ) -> list[tuple[str, str | None]]:
-    """Replace the network call with *images*, in order; return the calls it received."""
+    """Replace the network call with *images*, in order (an exception is raised); return the
+    calls it received."""
     calls: list[tuple[str, str | None]] = []
     queue = list(images)
 
     def generate_image(concept: str, hf_token: str | None) -> Image.Image:
         calls.append((concept, hf_token))
-        return queue.pop(0)
+        image = queue.pop(0)
+        if isinstance(image, Exception):
+            raise image
+        return image
 
     monkeypatch.setattr(drawing_generator, "_generate_image", generate_image)
     return calls
@@ -88,7 +95,7 @@ def test_a_blank_image_is_generated_again(monkeypatch: pytest.MonkeyPatch) -> No
 def test_every_image_blank_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = fake_images(monkeypatch, [blank_image()] * MAX_GENERATION_ATTEMPTS)
 
-    with pytest.raises(ValueError, match="no traceable outline"):
+    with pytest.raises(ValueError, match="no traceable drawing after 5"):
         generate_points("nothing", hf_token="t")
     assert len(calls) == MAX_GENERATION_ATTEMPTS
 
@@ -194,3 +201,61 @@ def test_a_framed_image_is_generated_again(monkeypatch: pytest.MonkeyPatch) -> N
 
     assert len(calls) == 2
     assert drawing.image is good
+
+
+# --- A stalled provider ----------------------------------------------------------------------------
+
+
+def test_a_stalled_image_call_is_made_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    good = circle_image()
+    calls = fake_images(monkeypatch, [InferenceTimeoutError("stalled"), good])
+
+    drawing = generate_points("a wheel", hf_token="t")
+
+    assert len(calls) == 2
+    assert drawing.image is good
+
+
+def test_a_slow_image_call_is_doubled_and_the_first_answer_wins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    good = circle_image()
+    stalled = threading.Event()
+    calls: list[str] = []
+
+    def generate_image(concept: str, hf_token: str | None) -> Image.Image:
+        calls.append(concept)
+        if len(calls) == 1:
+            stalled.wait(5)  # the first call stalls; the second answers at once
+            return blank_image()
+        return good
+
+    monkeypatch.setattr(drawing_generator, "_generate_image", generate_image)
+    monkeypatch.setattr(drawing_generator, "HEDGE_AFTER_S", 0.05)
+    try:
+        drawing = generate_points("a wheel", hf_token="t")
+    finally:
+        stalled.set()
+
+    # Returned while the first call was still stalled, from the second one's image.
+    assert drawing.image is good
+    assert calls == ["a wheel", "a wheel"]
+
+
+def test_a_quick_image_call_is_not_doubled(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = fake_images(monkeypatch, [circle_image()])
+    monkeypatch.setattr(drawing_generator, "HEDGE_AFTER_S", 0.5)
+
+    generate_points("a wheel", hf_token="t")
+
+    assert len(calls) == 1
+
+
+def test_another_network_failure_is_raised_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = fake_images(monkeypatch, [ConnectionError("offline"), circle_image()])
+
+    with pytest.raises(ConnectionError):
+        generate_points("a wheel", hf_token="t")
+    assert len(calls) == 1

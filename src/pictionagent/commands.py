@@ -5,9 +5,14 @@ functions whose type hints and docstrings are what the model sees as tools.
 concept-to-points function, so the Commands' signatures carry only real game arguments. With
 ``world.py``, this is the only module that writes the game's World entries.
 
+One Command, ``draw_item``, takes the round from the secret to the picture: it records the item,
+generates its drawing and plays it, with no reasoning step in between (specs/commands.md, "One
+move to the drawing").
+
 Round safety: ``end_round`` is first-writer-wins and stops the round's own running work before
-committing; ``start_round`` is refused while a round is live. Both read the phase derived on the
-spot from the committed entries. That is sound because the agent, the Commands and the World's
+committing; ``start_round`` is refused while a round is live; ``draw_item`` draws once per round,
+and never into a round that ended while its picture was being generated. All read the phase
+derived on the spot from the committed entries. That is sound because the agent, the Commands and the World's
 listeners share one cooperative event loop, and ``World.update`` commits synchronously.
 
 A refusal is a returned sentence, never an exception: the host learns what to do instead.
@@ -16,6 +21,7 @@ A refusal is a returned sentence, never an exception: the host learns what to do
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -32,6 +38,8 @@ Generate = Callable[[str], GeneratedDrawing]
 
 # The phases in which a round is live; `start_round` is refused in these.
 _LIVE_PHASES = frozenset({w.GamePhase.CHOOSING, w.GamePhase.DRAWING, w.GamePhase.GRACE})
+# The phases in which the round has no drawing yet; `draw_item` is refused in the others.
+_BEFORE_DRAWING = frozenset({w.GamePhase.IDLE, w.GamePhase.CHOOSING})
 
 
 def build_commands(
@@ -47,10 +55,15 @@ def build_commands(
     # Wakes a waiting `start_grace_period` early, so an overtaken countdown never writes `expired`
     # into a resolved round, or into the next one. Cleared by each countdown before it arms.
     grace_stop = asyncio.Event()
+    # Which drawing the round is on: moved on by every `draw_item` and every reset, so a
+    # `draw_item` whose picture arrives after the round moved on knows it is no longer wanted.
+    drawing_turn = 0
 
     def _reset_drawing() -> None:
         """Clear the drawing payload, then tell every surface; state first, so a surface reacting
         to `drawing_cleared` already sees an empty drawing."""
+        nonlocal drawing_turn
+        drawing_turn += 1
         world.update(w.DRAWING_POINTS, None)
         world.update(w.DRAWING_IMAGE, None)
         world.update(w.DRAWING_STATUS, None)
@@ -86,21 +99,11 @@ def build_commands(
             if canonical.casefold() == category.strip().casefold():
                 world.update(w.SELECTED_CATEGORY, canonical)
                 return (
-                    f"Category set to {canonical}. Say it to the players, and secretly pick an "
-                    "item with set_item."
+                    f"Category set to {canonical}. Say it to the players, then secretly pick an "
+                    "item and draw it with draw_item."
                 )
         available = ", ".join(categories) if categories else "(none)"
         return f"{category!r} is not an available category. Choose one of: {available}."
-
-    def set_item(item: str) -> str:
-        """Secretly record the item you will draw, within the current category. This is the only
-        place the item goes: never say it or write it anywhere else until the round is over."""
-        world.update(w.SECRET_ITEM, item)
-        # The reply does not repeat the item: the conversation shows every Command's result.
-        return (
-            "Secret item recorded. Now, in the same response: tell the players you have one in "
-            "mind (no hint of what it is), and call generate_drawing."
-        )
 
     async def start_grace_period(seconds: int) -> str:
         """Start the countdown once the drawing has finished on its own, with the number of
@@ -149,37 +152,59 @@ def build_commands(
 
     # --- The drawing --------------------------------------------------------------------------
 
-    async def generate_drawing() -> str:
-        """Turn the secret item you recorded into a drawing. Call it after set_item has completed
-        and before start_drawing; it takes no argument so the picture always matches the secret.
-        It takes a moment."""
-        item = world.get(w.SECRET_ITEM)
-        if not isinstance(item, str) or not item.strip():
-            return "No secret item is set — call set_item first, then generate_drawing."
-        try:
-            drawing = await asyncio.to_thread(generate, item)
-        except Exception as exc:  # noqa: BLE001 - any generator failure is the host's to handle
+    async def draw_item(item: str) -> str:
+        """Secretly choose the item of this round, within the current category, and draw it. This
+        records your secret item, prepares its picture (a couple of seconds) and then draws it
+        live, line by line, without asking you again: so in the same response, tell the players
+        you have one in mind and that the drawing is coming, to watch it appear and guess at any
+        time. This is the only place the item goes: never say it or write it anywhere else until
+        the round is over. It runs until the drawing finishes or stop_drawing halts it; when it
+        finishes on its own, start the grace period."""
+        nonlocal drawing_turn
+        if not item.strip():
+            return "No item given — call draw_item with the item you chose."
+        if world.get(w.DRAWING_STATUS) is w.DrawingStatus.GENERATING:
+            return "A drawing is already being prepared — wait for it."
+        phase = w.current_phase(world)
+        if phase is w.GamePhase.RESOLVED:
             return (
-                f"The drawing could not be generated ({exc}). Pick another item with set_item, "
-                "or tell the players."
+                "The round is over — open a new one with start_round, then draw_item."
             )
-        world.update(w.DRAWING_POINTS, drawing.points)
-        world.update(w.DRAWING_IMAGE, drawing.image)
-        world.update(w.DRAWING_STATUS, w.DrawingStatus.READY)
-        return (
-            f"Generated a drawing of {len(drawing.points)} points; ready to draw. Now, in the same "
-            "response: tell the players the drawing is starting and they can guess at any time, "
-            "and call start_drawing."
-        )
-
-    async def start_drawing() -> str:
-        """Draw the generated picture live, line by line. Runs until the drawing finishes or
-        stop_drawing halts it; when it finishes on its own, start the grace period."""
-        points = world.get(w.DRAWING_POINTS)
-        if world.get(w.DRAWING_STATUS) is not w.DrawingStatus.READY or not points:
-            return "Nothing to draw yet — call generate_drawing first."
-        world.update(w.DRAWING_STATUS, w.DrawingStatus.RUNNING)
-        summary = await drawer.start_drawing(points)
+        if phase not in _BEFORE_DRAWING:
+            return "This round already has its drawing — it is drawn once per round."
+        drawing_turn += 1
+        turn = drawing_turn
+        world.update(w.SECRET_ITEM, item)
+        world.update(w.DRAWING_STATUS, w.DrawingStatus.GENERATING)
+        try:
+            try:
+                drawing = await asyncio.to_thread(generate, item)
+            except Exception as exc:  # noqa: BLE001 - any generator failure is the host's to handle
+                if turn == drawing_turn:
+                    world.update(w.DRAWING_STATUS, None)
+                # The reply never repeats the item: the conversation shows every Command's result.
+                return (
+                    f"The drawing could not be generated ({exc}). Pick another item with "
+                    "draw_item, or tell the players."
+                )
+            if turn != drawing_turn or world.get(w.ROUND_OUTCOME) is not None:
+                return "The round moved on before the drawing was ready — nothing was drawn."
+            world.update(w.DRAWING_POINTS, drawing.points)
+            world.update(w.DRAWING_IMAGE, drawing.image)
+            world.update(w.DRAWING_STATUS, w.DrawingStatus.RUNNING)
+            summary = await drawer.start_drawing(drawing.points)
+        except asyncio.CancelledError:
+            # Cancelled (cancel_command, or the session closing): leave the round playable, not
+            # stuck on a drawing that will never come or never end. A World already stopped
+            # refuses the write, and no longer needs it.
+            if turn == drawing_turn:
+                status = world.get(w.DRAWING_STATUS)
+                with contextlib.suppress(RuntimeError):
+                    if status is w.DrawingStatus.GENERATING:
+                        world.update(w.DRAWING_STATUS, None)
+                    elif status is w.DrawingStatus.RUNNING:
+                        world.update(w.DRAWING_STATUS, w.DrawingStatus.STOPPED)
+            raise
         finished = summary.startswith("Drew all")
         world.update(
             w.DRAWING_STATUS,
@@ -195,7 +220,7 @@ def build_commands(
 
     def stop_drawing() -> str:
         """Stop the live drawing at the next line, when a player guesses right while you draw.
-        The running start_drawing then completes."""
+        The running draw_item then completes."""
         drawer.stop_drawing()
         return "Stopping the drawing at the next line."
 
@@ -208,9 +233,7 @@ def build_commands(
     return [
         start_round,
         set_category,
-        set_item,
-        generate_drawing,
-        start_drawing,
+        draw_item,
         stop_drawing,
         start_grace_period,
         stop_grace_period,
