@@ -29,6 +29,9 @@ TITLE = "Pictionagent"
 REFRESH_S = 0.2
 CANVAS_SIZE = 512
 CONVERSATION_HEIGHT = 520
+# On screen the canvas and the reveal's picture stack in one column no taller than the conversation.
+CANVAS_DISPLAY_PX = 300
+REVEAL_HEIGHT = 180
 
 # --- Render functions -----------------------------------------------------------------------------
 
@@ -51,7 +54,7 @@ def canvas_svg(segments: tuple[Segment, ...] | list[Segment]) -> str:
     )
     return (
         f'<svg viewBox="0 0 {CANVAS_SIZE} {CANVAS_SIZE}" xmlns="http://www.w3.org/2000/svg" '
-        'style="width:100%;max-width:512px;aspect-ratio:1;background:#fff;'
+        f'style="width:100%;max-width:{CANVAS_DISPLAY_PX}px;aspect-ratio:1;background:#fff;'
         'border:1px solid #ccc;border-radius:8px">'
         '<g stroke="#111" stroke-width="4" stroke-linecap="round" fill="none">'
         f"{lines}</g></svg>"
@@ -201,6 +204,11 @@ def build_page(controller: GameController) -> gr.Blocks:
         gr.Markdown(f"# {TITLE}")
         banner = gr.Markdown(first.banner)
 
+        # The mute is at the top, in reach whatever the page is scrolled to.
+        with gr.Row(visible=caps.hears_speech):
+            speech = gr.Markdown(first.speech)
+            mute = gr.Button(first.mute_label or "Mute microphone", scale=0)
+
         with gr.Row(equal_height=False):
             with gr.Column(scale=1):
                 round_line = gr.Markdown(first.round)
@@ -211,7 +219,7 @@ def build_page(controller: GameController) -> gr.Blocks:
                     type="pil",
                     label="What it was",
                     interactive=False,
-                    height=256,
+                    height=REVEAL_HEIGHT,
                 )
             with gr.Column(scale=1):
                 if controller.transcript is not None:
@@ -227,10 +235,6 @@ def build_page(controller: GameController) -> gr.Blocks:
                         scale=5,
                     )
                     send = gr.Button("Send", variant="primary", scale=1)
-
-        with gr.Row(visible=caps.hears_speech):
-            speech = gr.Markdown(first.speech)
-            mute = gr.Button(first.mute_label or "Mute microphone", scale=0)
 
         body_image: gr.Image | None = None
         body_status: gr.Markdown | None = None

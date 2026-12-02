@@ -34,11 +34,12 @@ So what the page shows is tested by driving the controller over fakes and callin
 One page, top to bottom:
 
 1. **The banner**, when the session has `missing` lines.
-2. **The game surface**, two columns:
+2. **The speech panel**, when the session hears speech: the recogniser's status and the mute button, at the top so the mute is always in reach.
+3. **The game surface**, two columns, the left one sized to be no taller than the conversation (the canvas shown at 300 px, the reveal's picture below it):
    - **Left: the round.** The canvas; above it the current category and the phase in plain words ("Drawing…", "10 seconds left to guess", "Round over"); once the round is resolved, the reveal next to the canvas: the picture the drawing was traced from and the item's name.
    - **Right: the conversation.** WICA's transcript panel: what the players said, and each of the host's reactions with its spoken lines, its private text and its Commands. Below it a text box and a Send button. Typing always works, whatever the modules.
-3. **The module panels**, for the capabilities the session has.
-4. **The debug panels**, behind a checkbox.
+4. **The body panel**, for a robot.
+5. **The debug panels**, behind a checkbox.
 
 ### The view
 
@@ -123,7 +124,7 @@ Drawn only when the capability is there ([capabilities.md](capabilities.md)):
 
 ### The mute button
 
-In the Speech panel, one button mutes and unmutes the microphone. A click is a single call, `controller.set_muted(...)` with the opposite of the snapshot's `muted`, and the handler returns the new label and status so the click shows at once.
+In the Speech panel, at the top of the page, one button mutes and unmutes the microphone. A click is a single call, `controller.set_muted(...)` with the opposite of the snapshot's `muted`, and the handler returns the new label and status so the click shows at once.
 
 The mute is the session's, so the button's label and the panel's status come from the snapshot like every other surface: a tab where the button was not clicked catches up on its next tick. A stopped microphone is reported ahead of the mute.
 
