@@ -29,7 +29,7 @@ Where things live. This is a coarse, module-level map — for the full file inve
 | `src/pictionagent/config.py` | The config file's loader: the sections and their owners, the rules across them, the `game` section, the body they describe | [configuration.md](specs/configuration.md) |
 | `src/pictionagent/app.py` | The `pictionagent --config` command | [app.md](specs/app.md) |
 | `src/pictionagent/drawer.py` | The World-free playback device: points and segments, pace then publish, graceful stop | [drawing.md](specs/drawing.md) |
-| `src/pictionagent/drawing_generator.py` | The World-free concept-to-points generator: FLUX image, largest outline, resampling | [drawing.md](specs/drawing.md) |
+| `src/pictionagent/drawing_generator.py` | The World-free concept-to-points generator: generated image, the subject's outline, resampling | [drawing.md](specs/drawing.md) |
 | `src/pictionagent/world.py` | The game's World entries, the transient player utterance, the `game_phase` derivation | [world.md](specs/world.md) |
 | `src/pictionagent/commands.py` | Every game Command and the round-safety guards | [commands.md](specs/commands.md) |
 | `src/pictionagent/capabilities.py` | What a session can do, computed from what actually came up | [capabilities.md](specs/capabilities.md) |

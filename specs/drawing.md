@@ -39,14 +39,26 @@ def generate_points(
 
 The pipeline, adapted from the public `concept-to-drawing-points` Space:
 
-1. The concept becomes an image: FLUX.1-dev through Hugging Face Inference, provider `"auto"`, 512×512, with a prompt asking for a very simplified black-on-white line drawing of the general shape.
-2. OpenCV extracts the largest outer contour (grayscale, inverted binary threshold at 127).
-3. The contour is resampled by arc length to `n_points` (default 60).
+1. The concept becomes an image: Z-Image-Turbo through Hugging Face Inference, provider `fal-ai`, 512×512, with a prompt asking for a simple flat cartoon of one whole, centered subject, with a bold black outline, on a plain white background and nothing else.
+2. The subject's silhouette is isolated and its outline traced (`extract_outline`, below).
+3. The outline is resampled by arc length to `n_points` (default 60).
+
+- **A full drawing, easy to isolate.** The image is shown at the reveal, so it is a real drawing, not a bare contour. The prompt only asks for what makes its subject separable: one subject, whole, a bold outline, a plain background, no shadow, ground, scenery, text or frame.
+- **The model and its provider are chosen on measurements.** Z-Image-Turbo on `fal-ai` answers in about 2.2 s (FLUX.1-dev, the first choice, took about 3 s) and gave the cleanest, most recognizable subjects of the models tried. Fewer steps or a smaller image do not lower that time. The provider is pinned because `"auto"` may route the same model to one several times slower.
+
+**The outline is the whole subject's** (`extract_outline`). Tracing the largest contour of the dark pixels, the first approach, went wrong in three ways: a gap in a line reduced the outline to the line itself or to one part of the subject, a pale line was not seen at all, and a large inner shape could win over the real outline. So the subject is isolated first:
+
+1. **The background** is the median colour of the image's border. A pixel is part of the drawing when one of its colour channels differs from it by more than 40, whatever its own colour.
+2. **The silhouette** is the drawing plus everything the image's border cannot reach: what the lines enclose is filled. Gaps in the lines are closed first, with the smallest kernel (none, then 5, 9, 15 pixels) whose filled area reaches 90% of the largest kernel's: as little as it takes, since closing also merges nearby details.
+3. **Specks** (parts under 5% of the largest part's area) are dropped. **Parts drawn apart** are joined by the smallest closing that makes them one; parts too far apart stay apart, and the largest is traced.
+4. The outline is the silhouette's outer contour.
+
+An image with no subject, or whose subject covers more than 90% of it (a frame, a filled background), has no traceable outline.
 
 - **One call, two outputs.** It returns the points and the image they were traced from. The points drive playback; the image is kept for the end-of-round reveal. Returning both avoids a second generation.
-- **Blank images are retried.** The model sometimes returns an image with no traceable outline. `generate_points` regenerates up to `MAX_GENERATION_ATTEMPTS = 5` times and raises only if every attempt is blank.
+- **Untraceable images are retried.** The model sometimes returns an image with no traceable outline (blank, or framed). `generate_points` regenerates up to `MAX_GENERATION_ATTEMPTS = 5` times and raises only if every attempt is blank.
 - **The token is an argument.** The generator reads no environment variable. The session resolves the token from the variable the `game` section names ([configuration.md](configuration.md)) and binds it.
-- **Only the image call touches the network.** The contour extraction and the resampling are local. The fast tests fake the image call alone and run the real extraction; the live test skips without the token ([testing.md](testing.md)).
+- **Only the image call touches the network.** The outline extraction and the resampling are local. The fast tests fake the image call alone and run the real extraction; the live test skips without the token ([testing.md](testing.md)).
 
 ### The `Drawer` (`drawer.py`)
 
@@ -73,4 +85,5 @@ A small playback device, built with its pace (`Drawer(delay_ms=...)`) and reused
 - **Pace and fidelity.** `SEGMENT_DELAY_MS = 250` and `DEFAULT_N_POINTS = 60` make a drawing of about fifteen seconds: long enough to watch it take shape and guess while it does (40 ms, the first value, finished in under three). Both are settings of the `game` section.
 - **Multi-stroke drawings.** A single closed outline is crude. A later generator could emit several strokes with pen-up gaps; a stroke is a run of segments, so the model extends naturally. Deferred.
 - **A physical drawing surface.** The pace step is where an arm plugs in; how one is configured and whether it is a capability of the session is undecided. Deferred.
-- **Generator settings.** The model, the provider routing and the threshold are fixed constants. Revisit if quality or availability disappoints.
+- **Generator settings.** The model, its provider and the extraction's thresholds are fixed constants. Revisit if quality or availability disappoints.
+- **Inner lines.** The outline alone loses what is inside the subject (a bicycle's frame, a face). See "Multi-stroke drawings".
