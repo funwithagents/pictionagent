@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import io
 import re
 from typing import Any
 
@@ -15,6 +17,8 @@ from pictionagent.capabilities import Capabilities
 from pictionagent.controller import BodyView, GameController, GameView, SpeechView
 from pictionagent.drawer import Point, segments_of
 from pictionagent.page import (
+    GAME_REVEALED_SIZE,
+    GAME_SIZE,
     SURFACE_FIELDS,
     UNCHANGED,
     banner_markdown,
@@ -24,6 +28,7 @@ from pictionagent.page import (
     changed,
     mute_label,
     render,
+    reveal_html,
     reveal_view,
     round_markdown,
     speech_markdown,
@@ -67,7 +72,7 @@ def test_the_canvas_draws_each_segment_where_it_is() -> None:
 @pytest.mark.parametrize(
     ("phase", "outcome", "words"),
     [
-        (GamePhase.IDLE, None, "Say hello"),
+        (GamePhase.IDLE, None, "Choose a category"),
         (GamePhase.DRAWING, None, "guess what it is"),
         (GamePhase.GRACE, None, "last chance"),
         (GamePhase.RESOLVED, RoundOutcome.GUESSED, "guessed"),
@@ -97,6 +102,37 @@ def test_the_reveal_names_the_item_and_shows_its_picture() -> None:
 
     assert "giraffe" in text
     assert shown is image
+
+
+def test_the_canvas_is_capped_at_its_size() -> None:
+    assert "width:300px" in canvas_svg(())
+    assert f"width:{GAME_SIZE}" in canvas_svg((), GAME_SIZE)
+
+
+def test_the_game_tab_reveals_nothing_before_the_round_is_over() -> None:
+    assert reveal_html(None) == ""
+    assert render(view(category="Animals")).game_reveal == ""
+
+
+def test_the_game_tab_reveal_inlines_the_picture_and_names_the_item() -> None:
+    image = Image.new("RGB", (4, 4), "red")
+
+    shown = reveal_html(Reveal(item="<giraffe>", image=image))
+
+    match = re.search(r'src="data:image/png;base64,([^"]+)"', shown)
+    assert match is not None
+    assert Image.open(io.BytesIO(base64.b64decode(match.group(1)))).getpixel(
+        (0, 0)
+    ) == (255, 0, 0)
+    assert "&lt;giraffe&gt;" in shown
+    assert f"width:{GAME_REVEALED_SIZE}" in shown
+
+
+def test_a_reveal_without_a_picture_still_names_the_item() -> None:
+    shown = reveal_html(Reveal(item="giraffe", image=None))
+
+    assert "giraffe" in shown
+    assert "<img" not in shown
 
 
 def test_the_banner_lists_each_line_escaped() -> None:
@@ -164,7 +200,27 @@ def test_a_new_segment_sends_the_canvas() -> None:
 
     assert values["canvas"] is not UNCHANGED
     assert "<line" in values["canvas"]
+    assert "<line" in values["game_canvas"]
     assert values["banner"] is UNCHANGED
+
+
+def test_the_end_of_the_round_sends_the_game_tab_reveal() -> None:
+    before = render(view(phase=GamePhase.GRACE, version=4))
+    after = render(
+        view(
+            phase=GamePhase.RESOLVED,
+            outcome=RoundOutcome.REVEALED,
+            reveal=Reveal(item="giraffe", image=Image.new("RGB", (4, 4))),
+            version=5,
+        )
+    )
+
+    values = dict(zip(SURFACE_FIELDS, changed(after, before), strict=True))
+
+    assert "giraffe" in values["game_reveal"]
+    assert "time ran out" in values["round"]
+    # Beside the reveal the canvas shrinks to its size, room left for the item's name.
+    assert f"width:{GAME_REVEALED_SIZE}" in values["game_canvas"]
 
 
 def test_muting_sends_the_button_and_the_speech_status_only() -> None:
@@ -236,3 +292,19 @@ def test_the_body_panel_is_drawn_only_with_a_body() -> None:
 
     # The reveal's picture is always there; the body adds its camera.
     assert images(with_body) == images(without) + 1
+
+
+def test_the_page_opens_on_the_game_tab_with_the_control_tab_beside_it() -> None:
+    page = build_page(GameController.degraded("no session"))
+
+    tabs = [block for block in page.blocks.values() if isinstance(block, gr.Tab)]
+    assert [tab.label for tab in tabs] == ["Game", "Control"]
+    (switcher,) = [b for b in page.blocks.values() if isinstance(b, gr.Tabs)]
+    assert switcher.selected == "game"
+    canvases = [
+        block.value
+        for block in page.blocks.values()
+        if isinstance(block, gr.HTML) and str(block.value).startswith("<svg")
+    ]
+    assert any(f"width:{GAME_SIZE}" in str(svg) for svg in canvases)
+    assert any("width:300px" in str(svg) for svg in canvases)
