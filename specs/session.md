@@ -1,10 +1,8 @@
 ---
 code:
   - src/pictionagent/controller.py
-  - src/pictionagent/mic.py
 tests:
   - tests/test_controller.py
-  - tests/test_mic.py
   - tests/host.py
 ---
 
@@ -94,7 +92,7 @@ Nothing is started without an agent: there is nothing to deliver to.
 
 The players can mute the microphone from the page, talk among themselves, and unmute: nothing said in between reaches the host. `set_muted(muted)` is the verb; `SpeechView.muted` is what the page reads back ([page.md](page.md)).
 
-Muting acts on the audio, upstream of the recogniser, and touches nothing else. `mic.py` holds a `MutableMic`: an audio source that wraps another one and is what the ASR engine is given in every setup.
+Muting acts on the audio, upstream of the recogniser, and touches nothing else. It is WICA Interaction's `MutableMic` (its `specs/asr-bridge.md`, "Muting the microphone"): an audio source that wraps another one and is what the ASR engine is given in every setup. The session builds one, hands it to the engine, and sets its `muted`.
 
 - **Unmuted**, each chunk of the wrapped source passes through unchanged.
 - **Muted**, each chunk is replaced by silence of the same length, in the same format and at the same rhythm. The recogniser keeps receiving a continuous stream, so its connection stays up and unmuting is immediate; it simply hears a silent room.
@@ -110,7 +108,7 @@ What follows from it:
 - **The host is not told.** Muted players are, to the host, silent players; the persona does not change.
 - **Without speech input** (`hears_speech` false) there is no mic to mute and `set_muted` does nothing.
 
-The wrapped source is the body's `mic` when it supplies one (the robot's, the computer's processed one). When it supplies none, the engine would open the input device itself, out of the session's reach; so the mutable mic opens that capture instead, on the device the `asr` section names and in the format the engine expects. The engine is then built over a supplied source in every setup with a microphone. The one exception is an `asr` section that reads a file instead of a device: the engine reads it itself, and the mute has nothing to act on.
+The wrapped source is the body's `mic` when it supplies one (the robot's, the computer's processed one). When it supplies none, the engine would open the input device itself, out of the session's reach; so the mutable mic opens that capture instead, on the device the `asr` section names, at the format the engine would have opened it at: each field of `audio_source.audio_format` the config sets, else the recogniser's. Building the engine this way is the session's own `build_asr_engine`, the same steps as WICA Interaction's, whose builder is private to its app. The engine is then built over a supplied source in every setup with a microphone. The one exception is an `asr` section that reads a file instead of a device: the engine reads it itself, and the mute has nothing to act on.
 
 ### Without a voice
 
