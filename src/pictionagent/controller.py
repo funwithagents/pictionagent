@@ -32,8 +32,9 @@ from wica_interaction.asr_bridge import AsrBridge
 from wica_interaction.computer.config import ComputerConfig
 from wica_interaction.computer.embodiment import TextVoice
 from wica_interaction.embodiment import Deliver, Embodiment, EmbodimentView, Input
+from wica_interaction.mic import MutableMic
 from wica_interaction.reachy.config import ReachyConfig
-from wica_interaction.system import asr_config_for
+from wica_interaction.system import asr_config_for, listens_through
 
 from pictionagent import world as w
 from pictionagent.board import GameBoard, RoundView
@@ -54,7 +55,6 @@ from pictionagent.conversation import (
 )
 from pictionagent.drawer import Drawer
 from pictionagent.drawing_generator import generate_points
-from pictionagent.mic import MutableMic
 from pictionagent.persona import assemble_persona
 
 logger = logging.getLogger(__name__)
@@ -93,24 +93,35 @@ def build_body(config: BodyConfig) -> Embodiment:
 
 
 def build_asr_engine(config: ASREngineConfig, mic: MutableMic) -> AsrEngineLike:
-    """The speech-recognition engine over *mic*: the body's mic inside it, or, when the body
-    supplies none, a capture of the configured input device that *mic* opens in the engine's
-    format (specs/session.md, "Muting the microphone")."""
-    from asr_engine.audio import AudioCapture
+    """The speech-recognition engine over WICA Interaction's *mic* (specs/session.md, "Muting the
+    microphone"): the body's mic inside it, or, when the body supplies none, a capture of the
+    configured input device that *mic* opens, at the format the engine would have opened it at."""
+    from asr_engine.audio import AudioCapture, AudioFormat
     from asr_engine.engine import ASREngine
 
-    if not mic.wraps_a_source and config.audio_source.type != "input-device":
+    if not listens_through(config, mic):
         # Not a microphone (a file): the engine reads it itself, and there is nothing to mute.
         return ASREngine(config)
-    device = config.audio_source.device
     engine = ASREngine(asr_config_for(config, mic), audio_source=mic)
-    mic.encoding = engine.audio_format.encoding
     if not mic.wraps_a_source:
-        mic.use(
-            lambda: AudioCapture(
-                device, asyncio.get_running_loop(), engine.audio_format
-            )
+        # Each field of `audio_source.audio_format` the config sets, else the module's. Known only
+        # once the module is built, so a format that differs builds the engine again over a mic
+        # declaring it, and the engine converts for the module as it would have.
+        module = engine.module_audio_format
+        asked = config.audio_source.audio_format
+        device_format = AudioFormat(
+            sample_rate=asked.sample_rate or module.sample_rate,
+            channels=asked.channels or module.channels,
+            encoding=asked.encoding or module.encoding,
         )
+        device = config.audio_source.device
+        mic.use(
+            lambda: AudioCapture(device, asyncio.get_running_loop(), device_format),
+            device_format,
+        )
+        if device_format != engine.audio_format:
+            engine = ASREngine(asr_config_for(config, mic), audio_source=mic)
+    mic.encoding = engine.audio_format.encoding
     return engine
 
 

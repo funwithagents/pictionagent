@@ -37,6 +37,7 @@ Pictionagent depends on **WICA Interaction** for the hardware-facing parts and w
 | `ComputerEmbodiment` | The computer as the body: the spoken voice through the speakers, or a text-only `say` without `tts`; the mic processing |
 | `ReachyEmbodiment` | The robot's voice and mic, its action Commands, the players it sees as an input |
 | `AsrBridge` | Speech in: live partial text, each closed utterance delivered once |
+| `MutableMic` | The microphone the players can mute: silence to the recogniser while muted |
 | Its config classes and small config helpers | Filling the objects the two embodiments take |
 
 **Not** reused: its session build and lifecycle, its page, its config loaders, its personas, hand signs, dictation, the latency view. Everything else comes from the sibling libraries directly: WICA (the agent), `asr-engine`, `tts-engine`, and `reachy-mini-bridge`.
@@ -69,7 +70,6 @@ One flat package, `src/pictionagent/`, one module per concept:
 | `capabilities.py` | What this session can do | [capabilities.md](capabilities.md) |
 | `persona.py`, `persona/*.md` | The persona assembled from the host's character and the packaged fragments | [persona.md](persona.md), [game.md](game.md) |
 | `controller.py` | The `GameController`: builds, starts and closes one session, and is the one object the page talks to | [session.md](session.md) |
-| `mic.py` | The microphone the players can mute: silence to the recogniser while muted | [session.md](session.md) |
 | `board.py`, `conversation.py`, `page.py` | The round as the page shows it; how the game reads in the conversation, the secret redacted; the render functions and the Gradio page | [page.md](page.md) |
 | `app.py` | The `pictionagent --config` command and its lifecycle | [app.md](app.md) |
 
