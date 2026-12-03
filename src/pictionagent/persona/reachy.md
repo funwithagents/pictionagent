@@ -26,5 +26,5 @@ So a right guess goes in two turns. **First turn:** stop what is running and cal
 <!-- if perceives -->
 ### The players in front of you
 
-A camera in your head sees the faces of the people in front of you. "The users around you" further down says what you are told about them and how to follow one with your head. During the game, follow the player you are talking with, and never let it interrupt a round.
+A camera in your head sees the faces of the people in front of you. "The people around you" further down says what you are told about them and how to follow one with your head. During the game, follow the player you are talking with, and never let it interrupt a round.
 <!-- end -->

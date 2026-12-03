@@ -71,12 +71,12 @@ def test_other_commands_are_left_to_the_default() -> None:
 
 
 def test_a_body_label_comes_first() -> None:
-    display = with_body_labels({"users_in_view": lambda value: f"👀 {value}"})
+    display = with_body_labels({"people_in_view": lambda value: f"👀 {value}"})
 
-    shown = display(entry("users_in_view", "user 1"))
+    shown = display(entry("people_in_view", "person 1"))
     fallback = display(execution("draw_item", {"item": "giraffe"}))
 
-    assert shown is not None and shown.label == "👀 user 1"
+    assert shown is not None and shown.label == "👀 person 1"
     assert fallback is not None and HIDDEN in (fallback.detail or "")
 
 

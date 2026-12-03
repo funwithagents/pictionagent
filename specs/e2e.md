@@ -115,7 +115,7 @@ Three scenarios, each on a freshly built controller, written once in `scenarios.
 
 **In the spoken setups**, a scenario first asserts that the player's line reached `player_utterance` and then that the host acted on it, as two separate expectations. A recognition failure then shows up as one, and an LLM failure cannot hide it.
 
-**On the robot**, the player first steps in front of it: the harness's first portrait (`face_1`), about 0.65 m from the camera. The round starts only once the robot's `user_event` reports the arrival. Whether the host greets the player, follows them with its head or plays an emotion is its own choice, and is not asserted.
+**On the robot**, the player first steps in front of it: the harness's first portrait (`face_1`), about 0.65 m from the camera. The round starts only once the robot's `person_event` reports the arrival. Whether the host greets the player, follows them with its head or plays an emotion is its own choice, and is not asserted.
 
 ### Assertions and time limits
 

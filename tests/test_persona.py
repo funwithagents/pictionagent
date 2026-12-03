@@ -178,7 +178,7 @@ def test_a_robot_that_does_not_perceive_is_told_of_no_players_in_view() -> None:
     )
 
     assert "camera" not in blind
-    assert "The users around you" not in blind
+    assert "The people around you" not in blind
     assert "A camera in your head sees the faces" in seeing
 
 

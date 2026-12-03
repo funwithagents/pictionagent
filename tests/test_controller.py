@@ -336,10 +336,10 @@ def test_a_body_without_emotions_has_no_celebration(
 
 
 def test_a_body_speaks_acts_and_perceives(sessions: Callable[..., Session]) -> None:
-    users = FakeInput(
+    people = FakeInput(
         [
             InputEntry(
-                key="users_in_view",
+                key="people_in_view",
                 type=str,
                 serialize_fn=lambda value, previous: [TextPart(f"In view: {value}")],
                 ttl=timedelta(seconds=5),
@@ -349,16 +349,16 @@ def test_a_body_speaks_acts_and_perceives(sessions: Callable[..., Session]) -> N
     )
     body = FakeEmbodiment(
         commands=[wave],
-        inputs=[users],
+        inputs=[people],
         prompt_addendum="\n\n## Your emotions\n\nYou can play: happy.",
     )
     session = sessions(body=body)
 
     assert body.events == ["enter"]
-    assert not users.started  # built, not started
+    assert not people.started  # built, not started
     session.controller.start()
 
-    assert users.started
+    assert people.started
     caps = session.controller.capabilities
     assert (caps.body, caps.speaks_aloud, caps.acts, caps.perceives) == (
         "reachy",
@@ -380,12 +380,12 @@ def test_a_body_speaks_acts_and_perceives(sessions: Callable[..., Session]) -> N
     }
 
     # The input writes its own entry, and only that one.
-    assert users.deliver is not None
-    users.deliver("users_in_view", "user 1")
-    users.deliver(w.SECRET_ITEM, "cheat")
+    assert people.deliver is not None
+    people.deliver("people_in_view", "person 1")
+    people.deliver(w.SECRET_ITEM, "cheat")
     world = session.controller.world
     assert world is not None
-    assert world.get("users_in_view") == "user 1"
+    assert world.get("people_in_view") == "person 1"
     assert world.get(w.SECRET_ITEM) != "cheat"
 
 
@@ -613,8 +613,8 @@ def test_a_missing_drawing_token_is_listed(monkeypatch: pytest.MonkeyPatch) -> N
 def test_close_ends_a_running_drawing_and_releases_everything(
     sessions: Callable[..., Session],
 ) -> None:
-    users = FakeInput([])
-    body = FakeEmbodiment(inputs=[users])
+    people = FakeInput([])
+    body = FakeEmbodiment(inputs=[people])
     engine = FakeASREngine()
     session = sessions(
         body=body,
@@ -628,7 +628,7 @@ def test_close_ends_a_running_drawing_and_releases_everything(
     session.controller.close()
     session.controller.close()
 
-    assert users.stopped
+    assert people.stopped
     assert engine.stopped
     assert body.events == ["enter", "exit"]
     loop = session.controller._loop  # pyright: ignore[reportPrivateUsage]

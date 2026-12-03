@@ -28,6 +28,7 @@ Implementation plans for Pictionagent — each plan turns a settled part of a sp
 | [202612021704_the-players-answered-at-once.md](202612021704_the-players-answered-at-once.md) | The category answered in a response of its own; `prepare_drawing` and `start_drawing` merged into one `draw_item` | Done |
 | [202612021716_subtitles-that-fit.md](202612021716_subtitles-that-fit.md) | The subtitles' font shrinks until a long line fits its half, in a row of the same height | Done |
 | [202612031547_wica-interactions-mutable-mic.md](202612031547_wica-interactions-mutable-mic.md) | The mute over WICA Interaction's `MutableMic`, this app's copy removed | Done |
+| [202612032045_people-not-users.md](202612032045_people-not-users.md) | Follow reachy-mini-bridge's and WICA Interaction's perception rename: users become people (`person_event`, `people_in_view`, "The people around you") | Done |
 | _(add plans here — see [_plan-template.md](_plan-template.md))_ | | |
 
 ## Status legend
