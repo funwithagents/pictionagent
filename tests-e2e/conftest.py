@@ -219,14 +219,14 @@ SEEN_S = 20.0
 
 def _arrival(scene: Any) -> Callable[[E2E], None]:
     """The player stepping in front of the robot: the portrait spawned, then the arrival checked to
-    reach the World (the robot's `user_event`) before anyone speaks. What the host does about it —
+    reach the World (the robot's `person_event`) before anyone speaks. What the host does about it —
     greet, follow with its head — is its own choice, and is not asserted."""
 
     def arrive(e2e: E2E) -> None:
         world = e2e.controller.world
         assert world is not None
-        assert world.is_registered("user_event"), "the robot does not see people"
-        seen = InputLog(world, "user_event")
+        assert world.is_registered("person_event"), "the robot does not see people"
+        seen = InputLog(world, "person_event")
         started = time.monotonic()
         scene.spawn(PLAYER_POSITION, name=PLAYER_PORTRAIT)
         arrived = seen.wait_for(

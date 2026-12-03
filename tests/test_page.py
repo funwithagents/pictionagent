@@ -250,10 +250,10 @@ def test_a_stopped_microphone_is_reported_ahead_of_the_mute() -> None:
 
 def test_the_body_shows_its_status() -> None:
     text = body_markdown(
-        BodyView(name="Reachy Mini", view=EmbodimentView(status="2 users"))
+        BodyView(name="Reachy Mini", view=EmbodimentView(status="2 people"))
     )
 
-    assert "Reachy Mini" in text and "2 users" in text
+    assert "Reachy Mini" in text and "2 people" in text
 
 
 # --- What a tick sends ----------------------------------------------------------------------------

@@ -16,10 +16,10 @@ def wave(direction: str) -> str:
     return "OK"
 
 
-USERS = FakeInput(
+PEOPLE = FakeInput(
     [
         InputEntry(
-            key="users_in_view",
+            key="people_in_view",
             type=str,
             serialize_fn=lambda value, previous: [TextPart(str(value))],
             ttl=timedelta(seconds=1),
@@ -64,7 +64,7 @@ def test_acting_and_perceiving_follow_what_the_body_returns() -> None:
         FakeEmbodiment(commands=[wave]), kind="reachy", voiced=True, speech_ready=True
     )
     perceiving = capabilities(
-        FakeEmbodiment(inputs=[USERS]), kind="reachy", voiced=True, speech_ready=True
+        FakeEmbodiment(inputs=[PEOPLE]), kind="reachy", voiced=True, speech_ready=True
     )
 
     assert (acting.acts, acting.perceives) == (True, False)

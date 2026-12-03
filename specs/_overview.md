@@ -49,7 +49,7 @@ Pictionagent depends on **WICA Interaction** for the hardware-facing parts and w
  mic ─▶ AsrBridge ─ final utterance ────┴─▶ world "player_utterance" ─▶ WICA Agent
           └─ partial text ─▶ page (inert)                                │
                                                                          ├─ <say>…</say> ─▶ the body's voice, spoken or text-only ─▶ heard / read
- body.inputs() (the robot's users) ─▶ world ───────────────────────────▶ │
+ body.inputs() (the robot's people) ─▶ world ───────────────────────────▶ │
                                                                          ├─ game Commands ─▶ world (round state) ─▶ game_phase (derived)
                                                                          │        └─ draw_item ────▶ Drawer ─ segment events ─▶ board ─▶ page canvas
                                                                          └─ body.commands() (the robot's emotions, motors, gaze)

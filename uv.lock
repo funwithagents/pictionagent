@@ -3980,7 +3980,7 @@ wheels = [
 [[package]]
 name = "reachy-mini-bridge"
 version = "0.1.0"
-source = { git = "https://github.com/funwithagents/reachy-mini-bridge?rev=main#f0310f8d0f4278b3eb94f05de24751a612894853" }
+source = { git = "https://github.com/funwithagents/reachy-mini-bridge?rev=main#55c93738200a390e8c541b61f872bf82f3033511" }
 dependencies = [
     { name = "numpy" },
     { name = "opentelemetry-api" },
@@ -5177,7 +5177,7 @@ openai-compatible = [
 [[package]]
 name = "wica-interaction"
 version = "0.1.0"
-source = { git = "https://github.com/funwithagents/wica-interaction?rev=main#26f260791a4987181f00426798520bc6760e59d1" }
+source = { git = "https://github.com/funwithagents/wica-interaction?rev=main#5c382978a845e81763c9b621cf95ca5ade914252" }
 dependencies = [
     { name = "asr-engine" },
     { name = "gradio" },
