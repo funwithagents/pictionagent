@@ -3224,11 +3224,11 @@ requires-dist = [
     { name = "wica", extras = ["mistral"], marker = "extra == 'wica-mistral'", git = "https://github.com/funwithagents/wica-framework?rev=main" },
     { name = "wica", extras = ["openai"], marker = "extra == 'wica-openai'", git = "https://github.com/funwithagents/wica-framework?rev=main" },
     { name = "wica", extras = ["openai-compatible"], marker = "extra == 'wica-openai-compatible'", git = "https://github.com/funwithagents/wica-framework?rev=main" },
-    { name = "wica-interaction", git = "https://github.com/funwithagents/wica-interaction?rev=main" },
-    { name = "wica-interaction", extras = ["audio-processing"], marker = "extra == 'audio-processing'", git = "https://github.com/funwithagents/wica-interaction?rev=main" },
-    { name = "wica-interaction", extras = ["computer"], marker = "extra == 'voice'", git = "https://github.com/funwithagents/wica-interaction?rev=main" },
-    { name = "wica-interaction", extras = ["reachy"], marker = "extra == 'reachy'", git = "https://github.com/funwithagents/wica-interaction?rev=main" },
-    { name = "wica-interaction", extras = ["reachy-sim"], marker = "extra == 'reachy-sim'", git = "https://github.com/funwithagents/wica-interaction?rev=main" },
+    { name = "wica-interaction", git = "https://github.com/funwithagents/wica-interaction?rev=capability-as-package" },
+    { name = "wica-interaction", extras = ["audio-processing"], marker = "extra == 'audio-processing'", git = "https://github.com/funwithagents/wica-interaction?rev=capability-as-package" },
+    { name = "wica-interaction", extras = ["computer"], marker = "extra == 'voice'", git = "https://github.com/funwithagents/wica-interaction?rev=capability-as-package" },
+    { name = "wica-interaction", extras = ["reachy"], marker = "extra == 'reachy'", git = "https://github.com/funwithagents/wica-interaction?rev=capability-as-package" },
+    { name = "wica-interaction", extras = ["reachy-sim"], marker = "extra == 'reachy-sim'", git = "https://github.com/funwithagents/wica-interaction?rev=capability-as-package" },
 ]
 provides-extras = ["voice", "audio-processing", "reachy", "reachy-sim", "wica-anthropic", "wica-huggingface-hub", "wica-openai", "wica-gemini", "wica-mistral", "wica-openai-compatible", "asr-deepgram", "asr-mistral", "asr-openai-compatible", "asr-mlx-audio", "asr-silero", "tts-elevenlabs", "tts-gradium", "tts-mistral", "tts-deepgram", "tts-gemini", "tts-cartesia", "tts-openai", "tts-openai-compatible", "tts-pocket", "tts-phonon", "tts-kokoro"]
 
@@ -5143,7 +5143,7 @@ wheels = [
 [[package]]
 name = "wica"
 version = "0.1.0"
-source = { git = "https://github.com/funwithagents/wica-framework?rev=main#fd58ff5260174f1cf119c4b75c45871aa90fd4b8" }
+source = { git = "https://github.com/funwithagents/wica-framework?rev=main#25b4b3d50edc09a3736995d85b08d8fdbb148a58" }
 dependencies = [
     { name = "langchain" },
     { name = "langchain-core" },
@@ -5177,7 +5177,7 @@ openai-compatible = [
 [[package]]
 name = "wica-interaction"
 version = "0.1.0"
-source = { git = "https://github.com/funwithagents/wica-interaction?rev=main#5c382978a845e81763c9b621cf95ca5ade914252" }
+source = { git = "https://github.com/funwithagents/wica-interaction?rev=capability-as-package#d6f390696678e9a04d92e77613befdbdb2ccdcaa" }
 dependencies = [
     { name = "asr-engine" },
     { name = "gradio" },

@@ -2,7 +2,7 @@
 
 A draw-and-guess game hosted by an AI agent. The players pick a category; the host secretly picks something in it, draws it line by line, judges the guesses, and runs the rounds from start to finish.
 
-The same game runs in three setups, chosen by which sections the config file has:
+The same game runs in three setups, chosen by what the config file activates:
 
 | Setup | What it is | Example config |
 |---|---|---|
@@ -14,7 +14,7 @@ The page opens on the **Game** tab: the drawing as large as the window, and once
 
 When the host hears you, the page has a **Mute microphone** button: while muted, nothing you say reaches the host, and typing still works.
 
-It is built on [WICA](https://github.com/funwithagents/wica-framework), and on [WICA Interaction](https://github.com/funwithagents/wica-interaction) for the voices, the microphone and the robot.
+It is built on [WICA](https://github.com/funwithagents/wica-framework), and on [WICA Interaction](https://github.com/funwithagents/wica-interaction)'s bodies and capabilities (the voices, the microphone, the robot): the game is one more capability, added next to them.
 
 ## Install
 
@@ -32,9 +32,11 @@ Copy an example to a git-ignored `*.local.json` next to it and adapt it:
 cp config.computer.example.json config.computer.local.json
 ```
 
-Keys are never written in the file: each section names the environment variable holding its key. The examples need one, `WICA_HF_TOKEN`, a Hugging Face token used both by the host's model and to generate the drawings.
+A config has two sections: `game`, the game's own settings (categories, the countdown after a drawing, the drawing's pace), and `wica_interaction`, a [WICA Interaction config](https://github.com/funwithagents/wica-interaction/blob/main/docs/reference/configuration.md): the agent, the body, and what is activated (the body's voice, the robot's emotions and the people it sees, `hearing` for spoken guesses).
 
-The host's character is `prompts/host.md`: edit it, or point `wica.agent.system_prompt_file` at another file, to change who the host is. The game's own settings (categories, the countdown after a drawing, the drawing's pace) are in the `game` section.
+Keys are never written in the file: each block names the environment variable holding its key. The examples need one, `WICA_HF_TOKEN`, a Hugging Face token used both by the host's model and to generate the drawings.
+
+The host's character is `prompts/host.md`: edit it, or point `wica_interaction.persona_file` at another file, to change who the host is.
 
 ## Play
 

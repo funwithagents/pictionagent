@@ -1,31 +1,62 @@
 {
-  "wica": {
-    "agent": {
-      "provider": "anthropic",
-      "model": "claude-haiku-5-5",
-      "api_key_env": "WICA_ANTHROPIC_API_KEY",
-      "system_prompt_file": "../../prompts/host.md"
-    }
-  },
   "game": {
-    "categories": ["Animals"],
+    "categories": [
+      "Animals"
+    ],
     "grace_seconds": 3,
     "segment_delay_ms": 1250
   },
-  "asr": {
-    "engine": {
-      "module": {
-        "type": "deepgram-v2",
-        "api_key_env": "DEEPGRAM_API_KEY",
-        "model": "flux-general-en"
+  "wica_interaction": {
+    "persona_file": "../../prompts/host.md",
+    "wica": {
+      "agent": {
+        "provider": "anthropic",
+        "model": "claude-haiku-5-5",
+        "api_key_env": "WICA_ANTHROPIC_API_KEY"
+      }
+    },
+    "embodiments": {
+      "computer": {
+        "type": "computer",
+        "config": {
+          "mic": {
+            "type": "input-device",
+            "device": null
+          },
+          "tts": {
+            "module": {
+              "type": "phonon",
+              "voice": "Micah"
+            },
+            "player": {
+              "device": null
+            }
+          }
+        }
+      }
+    },
+    "capabilities": {
+      "hearing": {
+        "type": "hearing",
+        "config": {
+          "module": {
+            "type": "deepgram-v2",
+            "api_key_env": "DEEPGRAM_API_KEY",
+            "model": "flux-general-en"
+          }
+        }
+      }
+    },
+    "activated": {
+      "embodiment": {
+        "name": "computer",
+        "capabilities": [
+          "speech"
+        ]
       },
-      "audio_source": { "type": "input-device", "device": null }
-    }
-  },
-  "tts": {
-    "engine": {
-      "module": { "type": "phonon", "voice": "Micah" },
-      "player": { "device": null }
+      "capabilities": [
+        "hearing"
+      ]
     }
   }
 }

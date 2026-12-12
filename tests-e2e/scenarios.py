@@ -2,7 +2,7 @@
 
 Outcomes and the reveal are read through `snapshot()`, as the page reads them; the secret and the
 Commands issued are read from the World and the agent's events, which the page never does. In the
-spoken setups, each line is first checked to have reached `player_utterance` (the recognition),
+spoken setups, each line is first checked to have reached `speech_input` (the recognition),
 then the host's reaction is checked (the model): a recognition failure then shows as one.
 """
 
@@ -14,7 +14,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from player import Player, secret
-from support import FIXED_POINTS, InputLog, failed_checks, issued, wait_until
+from support import (
+    FIXED_POINTS,
+    PLAYER_INPUTS,
+    InputLog,
+    failed_checks,
+    issued,
+    wait_until,
+)
 from wica.testing import TestRun
 
 from pictionagent import world as w
@@ -66,7 +73,7 @@ def _fate(e2e: E2E, since: float, within: float) -> str | None:
     deadline = time.monotonic() + within
     while time.monotonic() < deadline:
         for event in e2e.run.timeline():
-            if event.t >= since and event.key == w.PLAYER_UTTERANCE:
+            if event.t >= since and event.key in PLAYER_INPUTS:
                 if event.kind == "trigger_observed":
                     return "observed"
                 if event.kind == "trigger_dropped":

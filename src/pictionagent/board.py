@@ -42,6 +42,10 @@ class RoundView:
     grace_left: int | None = None
 
 
+# The entries whose change the page redraws for.
+_WATCHED = (w.SELECTED_CATEGORY, w.GAME_PHASE, w.ROUND_OUTCOME)
+
+
 class GameBoard:
     """The drawing and the round, as the page reads them."""
 
@@ -52,8 +56,16 @@ class GameBoard:
         self._version = 0
         drawer.segment_drawn.subscribe(self._on_segment)
         drawer.drawing_cleared.subscribe(self._on_cleared)
-        for key in (w.SELECTED_CATEGORY, w.GAME_PHASE, w.ROUND_OUTCOME):
-            world.add_listener(key, self._on_entry)
+
+    def watch(self) -> None:
+        """Follow the round's entries. WICA's World takes a listener only on a registered key, so
+        the game's producer calls this once its entries are in (capability.py)."""
+        for key in _WATCHED:
+            self._world.add_listener(key, self._on_entry)
+
+    def unwatch(self) -> None:
+        for key in _WATCHED:
+            self._world.remove_listener(key, self._on_entry)
 
     def _bump(self) -> None:
         self._version += 1

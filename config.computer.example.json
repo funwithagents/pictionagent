@@ -1,15 +1,4 @@
 {
-  "wica": {
-    "agent": {
-      "provider": "huggingface-hub",
-      "model": "openai/gpt-oss-120b",
-      "hf_provider": "cerebras",
-      "api_key_env": "WICA_HF_TOKEN",
-      "system_prompt_file": "prompts/host.md",
-      "context_window": 128000,
-      "history_budget": 0.5
-    }
-  },
   "game": {
     "categories": [
       "Animals",
@@ -18,5 +7,30 @@
     ],
     "grace_seconds": 20,
     "hf_token_env": "WICA_HF_TOKEN"
+  },
+  "wica_interaction": {
+    "persona_file": "prompts/host.md",
+    "wica": {
+      "agent": {
+        "provider": "huggingface-hub",
+        "model": "openai/gpt-oss-120b",
+        "hf_provider": "cerebras",
+        "api_key_env": "WICA_HF_TOKEN",
+        "context_window": 128000,
+        "history_budget": 0.5
+      }
+    },
+    "embodiments": {
+      "computer": {
+        "type": "computer"
+      }
+    },
+    "activated": {
+      "embodiment": {
+        "name": "computer",
+        "capabilities": []
+      },
+      "capabilities": []
+    }
   }
 }

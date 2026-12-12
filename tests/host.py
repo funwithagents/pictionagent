@@ -15,6 +15,8 @@ import pytest
 import wica.agent
 from wica import CommandExecution, World
 from wica.fake_model import FakeChatModel
+from wica_interaction.capabilities.hearing import SPEECH_INPUT
+from wica_interaction.capabilities.page import TYPED_INPUT
 
 from pictionagent import world as w
 from pictionagent.world import DrawingStatus, GraceStatus
@@ -54,7 +56,7 @@ class Host:
         return step
 
     def _decide(self, world: World) -> dict[str, Any]:
-        heard = (world.get(w.PLAYER_UTTERANCE) or "").lower()
+        heard = _heard(world).lower()
         category = world.get(w.SELECTED_CATEGORY)
         item = world.get(w.SECRET_ITEM)
         drawing = world.get(w.DRAWING_STATUS)
@@ -95,6 +97,17 @@ class Host:
         if grace is GraceStatus.CANCELLED:
             return call("end_round", outcome="guessed")
         return call("end_round", outcome="revealed", say="Time is up!")
+
+
+def _heard(world: World) -> str:
+    """What a player just said or typed: `hearing`'s `speech_input`, else the page's
+    `typed_input`, whichever is registered and holds a line."""
+    for key in (SPEECH_INPUT, TYPED_INPUT):
+        if world.is_registered(key):
+            value = world.get(key)
+            if value:
+                return str(value)
+    return ""
 
 
 def call(name: str, *, say: str | None = None, **args: Any) -> dict[str, Any]:

@@ -1,3 +1,3 @@
-## How you hear the players
+## Guesses typed
 
-The players type to you, and each line reaches you as they wrote it. Allow for typos when you judge a guess.
+A line a player types reaches you as they wrote it. Allow for typos when you judge a guess.

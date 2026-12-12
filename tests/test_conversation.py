@@ -9,6 +9,8 @@ from typing import Any
 from wica import CommandExecution, Event, WorldEntry
 from wica.agent import CommandIssued
 from wica.world import WorldEntryVersion
+from wica_interaction.capabilities.hearing import SPEECH_INPUT
+from wica_interaction.capabilities.page import TYPED_INPUT
 
 from pictionagent import world as w
 from pictionagent.conversation import (
@@ -17,7 +19,7 @@ from pictionagent.conversation import (
     LinesView,
     display_entry,
     mask_secret,
-    with_body_labels,
+    with_labels,
 )
 
 
@@ -58,20 +60,13 @@ def test_the_voice_shows_what_was_said() -> None:
     assert shown.detail == "Ready? Let's go!"
 
 
-def test_the_player_utterance_is_the_players_side() -> None:
-    shown = display_entry(entry(w.PLAYER_UTTERANCE, "is it a cat?"))
-
-    assert shown is not None
-    assert shown.label == '🗣️ "is it a cat?"'
-
-
 def test_other_commands_are_left_to_the_default() -> None:
     assert display_entry(execution("stop_drawing", {})) is None
     assert display_entry(entry(w.GAME_PHASE, w.GamePhase.IDLE)) is None
 
 
-def test_a_body_label_comes_first() -> None:
-    display = with_body_labels({"people_in_view": lambda value: f"👀 {value}"})
+def test_a_capabilitys_label_comes_first() -> None:
+    display = with_labels({"people_in_view": lambda value: f"👀 {value}"})
 
     shown = display(entry("people_in_view", "person 1"))
     fallback = display(execution("draw_item", {"item": "giraffe"}))
@@ -109,10 +104,15 @@ def test_the_events_mask_the_argument_for_later_subscribers() -> None:
 
 
 class ListenedWorld:
-    """The one World call ``LastLines`` makes: its listener, kept to be called by the test."""
+    """The World calls ``LastLines`` makes: whether a key is registered, and its listener, kept to
+    be called by the test. *registered* are the keys it holds."""
 
-    def __init__(self) -> None:
+    def __init__(self, registered: tuple[str, ...]) -> None:
         self.listeners: dict[str, Any] = {}
+        self._registered = registered
+
+    def is_registered(self, key: str) -> bool:
+        return key in self._registered
 
     def add_listener(self, key: str, listener: Any) -> None:
         self.listeners[key] = listener
@@ -120,15 +120,13 @@ class ListenedWorld:
 
 def test_the_last_lines_are_each_sides_last_words() -> None:
     wica = FakeWica()
-    world = ListenedWorld()
+    world = ListenedWorld((SPEECH_INPUT, TYPED_INPUT))
     wica.world = world  # type: ignore[attr-defined]
     lines = LastLines(wica)  # type: ignore[arg-type]
     assert lines.snapshot() == LinesView()
 
-    def utter(text: str | None) -> None:
-        asyncio.run(
-            world.listeners[w.PLAYER_UTTERANCE](entry(w.PLAYER_UTTERANCE, text))
-        )
+    def utter(text: str | None, key: str = SPEECH_INPUT) -> None:
+        asyncio.run(world.listeners[key](entry(key, text)))
 
     utter("is it a cat?")
     wica.on_agent_command.emit(
@@ -140,3 +138,15 @@ def test_the_last_lines_are_each_sides_last_words() -> None:
     utter(None)
 
     assert lines.snapshot() == LinesView(player="is it a cat?", host="Not quite!")
+
+
+def test_a_typed_line_is_the_players_last_line_too() -> None:
+    wica = FakeWica()
+    world = ListenedWorld((TYPED_INPUT,))  # no `hearing`: typed lines only
+    wica.world = world  # type: ignore[attr-defined]
+    lines = LastLines(wica)  # type: ignore[arg-type]
+
+    asyncio.run(world.listeners[TYPED_INPUT](entry(TYPED_INPUT, "a giraffe?")))
+
+    assert SPEECH_INPUT not in world.listeners
+    assert lines.snapshot().player == "a giraffe?"

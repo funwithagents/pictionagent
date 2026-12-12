@@ -366,7 +366,6 @@ def changed(new: Surfaces, old: Surfaces | None) -> list[Any]:
 def build_page(controller: GameController) -> gr.Blocks:
     """The game's page over *controller* (specs/page.md, "The layout"): the banner above two tabs,
     Game open on load, Control the page for whoever runs the game."""
-    caps = controller.capabilities
     first = render(controller.snapshot())
 
     with gr.Blocks(title=TITLE) as page:
@@ -396,7 +395,7 @@ def build_page(controller: GameController) -> gr.Blocks:
                         scale=0,
                         min_width=190,
                         size="md",
-                        visible=caps.hears_speech,
+                        visible=controller.hears_speech,
                     )
                 with gr.Row(equal_height=False):
                     with gr.Column(scale=1, elem_classes="game-board"):
@@ -418,7 +417,7 @@ def build_page(controller: GameController) -> gr.Blocks:
                 )
 
             with gr.Tab("Control", id="control", render_children=True):
-                with gr.Row(visible=caps.hears_speech):
+                with gr.Row(visible=controller.hears_speech):
                     speech = gr.Markdown(first.speech)
                     mute = gr.Button(first.mute_label or "Mute microphone", scale=0)
 
@@ -452,7 +451,7 @@ def build_page(controller: GameController) -> gr.Blocks:
                 body_image: gr.Image | None = None
                 body_status: gr.Markdown | None = None
                 # The robot's view; the computer shows nothing of its own in v1 (no camera without hand signs).
-                if caps.body == "reachy":
+                if controller.body == "reachy":
                     with gr.Row(equal_height=False):
                         body_image = gr.Image(
                             type="numpy",

@@ -45,7 +45,7 @@ There is **no reveal Command**. The reveal is what the page shows once `round_ou
 - **Why a Command of its own.** With `play_emotion` alone the host chose a happy emotion from the whole library at each right guess: one more thing to decide in the turn that must be quick, and a choice that could land on a long one (the library's dances last 17 seconds) while the players wait for the answer. The list keeps to happy emotions under 3.5 seconds.
 - **`play_emotion` stays**, for the round's other moments (the reveal when time runs out, a very near miss), where the host picks.
 - **Never the same twice in a row**, when the list gives a choice. A name the body does not play is skipped for the next one; when none plays, the reply is the body's own (motors off, say).
-- `build_celebrate(play_emotion, emotions)` in `commands.py` builds it; the session registers it when it finds the body's `play_emotion` ([session.md](session.md)).
+- `build_celebrate(play_emotion, emotions)` in `commands.py` builds it; the game's capability adds it when the session finds a `play_emotion` among the Commands of the capabilities it holds, the robot's `robot_control` ([capability.md](capability.md), "The celebration").
 
 ### The drawing is announced
 

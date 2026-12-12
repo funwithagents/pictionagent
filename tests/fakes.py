@@ -1,25 +1,30 @@
 """Stand-ins for what the fast tier must not touch: a body (WICA Interaction's ``Embodiment``,
-matched structurally) with no robot, speaker or microphone behind it."""
+matched structurally, providing its capabilities as WICA Interaction ``Capability`` objects) with no
+robot, speaker or microphone behind it, and a config naming it."""
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
 from asr_engine.audio import AudioFormat, AudioSource
+from asr_engine.config import ASREngineConfig
 from wica import Command, OutputStream
-from wica_interaction.embodiment import (
-    EMPTY_UTTERANCE,
-    Deliver,
-    Embodiment,
-    EmbodimentView,
-    Input,
-    InputEntry,
-    Voice,
-)
+from wica.config import WicaConfig
+from wica_interaction.capabilities.hearing import HearingCapability
+from wica_interaction.capability import Capability, Deliver, InputEntry
+from wica_interaction.config import CapabilityDefinition, WicaInteractionConfig
+from wica_interaction.embodiment import EMPTY_UTTERANCE, Embodiment, EmbodimentView
 from wica_interaction.gesture_input import CameraFeed
-from wica_interaction.latency import EffectStart
+
+from pictionagent.config import GameConfig, PictionagentConfig
+
+# The section a fake body's voice adds to the prompt.
+FAKE_SPEECH_SECTION = (
+    "## How you speak\n\nYour voice speaks your `<say>` lines out loud."
+)
 
 
 class FakeInput:
@@ -46,15 +51,16 @@ class FakeInput:
 
 class FakeEmbodiment:
     """A body with every member settable, recording what it was asked to say and when it was
-    entered and exited. ``enter`` raises ``enter_error`` when one is given."""
+    entered and exited. It provides, as WICA Interaction capabilities: `speech` (its `say`) when
+    it *speaks*, `robot_control` with its *commands*, and `people` with its first *input*.
+    ``enter`` raises ``enter_error`` when one is given."""
 
     def __init__(
         self,
         *,
         display_name: str = "fake body",
         commands: Sequence[Command | Callable[..., Any]] = (),
-        inputs: Sequence[Input] = (),
-        prompt_addendum: str = "",
+        inputs: Sequence[FakeInput] = (),
         missing: Sequence[str] = (),
         mic: AudioSource | None = None,
         speaks: bool = True,
@@ -65,12 +71,23 @@ class FakeEmbodiment:
         self._missing_on_enter = list(missing)
         self._commands = tuple(commands)
         self._inputs = tuple(inputs)
-        self._addendum = prompt_addendum
         self._mic = mic
         self._speaks = speaks
         self._enter_error = enter_error
         self.said: list[str] = []
         self.events: list[str] = []
+
+    @property
+    def capability_names(self) -> tuple[str, ...]:
+        """The names of the capabilities it provides, in the order a config activates them."""
+        names: list[str] = []
+        if self._speaks:
+            names.append("speech")
+        if self._commands:
+            names.append("robot_control")
+        if self._inputs:
+            names.append("people")
+        return tuple(names)
 
     async def enter(self) -> None:
         self.events.append("enter")
@@ -81,9 +98,24 @@ class FakeEmbodiment:
     async def exit(self) -> None:
         self.events.append("exit")
 
-    @property
-    def voice(self) -> Voice | None:
-        return self.say if self._speaks else None
+    def capabilities(self) -> Sequence[Capability]:
+        provided: list[Capability] = []
+        if self._speaks:
+            provided.append(
+                Capability(
+                    "speech", "Speak", output=self.say, instructions=FAKE_SPEECH_SECTION
+                )
+            )
+        if self._commands:
+            provided.append(Capability("robot_control", "Act", commands=self._commands))
+        if self._inputs:
+            people = self._inputs[0]
+            provided.append(
+                Capability(
+                    "people", "See people", entries=people.entries, producer=people
+                )
+            )
+        return provided
 
     async def say(self, text: OutputStream) -> str:
         """Your voice: spoken aloud to the players."""
@@ -104,19 +136,6 @@ class FakeEmbodiment:
     def camera(self, *, fps: float) -> CameraFeed:
         raise NotImplementedError("the fake body has no camera")
 
-    def commands(self) -> Sequence[Command | Callable[..., Any]]:
-        return self._commands
-
-    def inputs(self) -> Sequence[Input]:
-        return self._inputs
-
-    @property
-    def prompt_addendum(self) -> str:
-        return self._addendum
-
-    def effects(self) -> Mapping[str, EffectStart]:
-        return {}
-
     def view(self) -> EmbodimentView:
         return EmbodimentView(status="fake body status")
 
@@ -124,6 +143,80 @@ class FakeEmbodiment:
 def _conforms(body: FakeEmbodiment) -> Embodiment:
     """Type-checked by pyright: the fake must keep matching the protocol the controller uses."""
     return body
+
+
+# --- A config naming the fakes --------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class FakeBodyConfig:
+    """A stand-in for a body's config: its name, its kind, the capabilities of its catalogue the
+    config activates, and the microphone `hearing` reads."""
+
+    name: str
+    body: str
+    capabilities: tuple[str, ...] = ()
+    audio_source: Mapping[str, Any] = field(
+        default_factory=lambda: {"type": "input-device", "device": None}
+    )
+
+
+def interaction(
+    wica: WicaConfig,
+    *,
+    body: FakeBodyConfig,
+    hearing: bool = False,
+    persona_file: str | None = None,
+) -> WicaInteractionConfig:
+    """A WICA Interaction config over a fake body, with `hearing` activated when asked (its engine
+    config is never read: the tests hand in a fake engine)."""
+    definitions = (
+        (CapabilityDefinition("hearing", HearingCapability, ASREngineConfig()),)
+        if hearing
+        else ()
+    )
+    return WicaInteractionConfig(
+        wica=wica,
+        body=body,  # type: ignore[arg-type] - a stand-in for a body's config
+        capabilities=definitions,
+        base_dir=".",
+        persona_file=persona_file,
+    )
+
+
+def game_config(
+    wica: WicaConfig,
+    *,
+    body: FakeEmbodiment | None = None,
+    robot: bool = True,
+    hearing: bool = False,
+    persona_file: str | None = None,
+    game: GameConfig | None = None,
+) -> PictionagentConfig:
+    """The app's config over the fakes: *body*'s capabilities activated, on the robot (with the
+    computer as its fallback) or on the computer; without *body*, the computer with nothing
+    activated."""
+    computer = FakeBodyConfig("computer", "computer")
+    if body is None:
+        main = computer
+    else:
+        main = FakeBodyConfig(
+            "reachy" if robot else "computer",
+            "reachy" if robot else "computer",
+            body.capability_names,
+        )
+    fallback = (
+        interaction(wica, body=computer, hearing=hearing, persona_file=persona_file)
+        if main.body == "reachy"
+        else None
+    )
+    return PictionagentConfig(
+        game=game or GameConfig(segment_delay_ms=100, grace_seconds=1),
+        wica_interaction=interaction(
+            wica, body=main, hearing=hearing, persona_file=persona_file
+        ),
+        fallback=fallback,
+    )
 
 
 # --- Speech recognition ---------------------------------------------------------------------------

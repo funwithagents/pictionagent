@@ -1,37 +1,31 @@
 """The one config file a session is built from (specs/configuration.md).
 
-A JSON object with one key per section. Each section holds exactly the document its owner's loader
-expects and is handed to that loader's ``from_dict``, so field-level validation and defaults are
-the owner's; this module owns only what spans sections — which sections may appear, the rules
-across them, which body they describe — and the ``game`` section, which is Pictionagent's own.
+A JSON object with two sections: `game`, the game's own settings, and `wica_interaction`, a WICA
+Interaction config, whole, for the agent, the body and what is activated. The second is loaded and
+checked by WICA Interaction (`WicaInteractionConfig.from_dict`), so every rule of its own is its,
+with its messages; this module owns the `game` section and the robot's fallback on the computer.
 
-Nothing is resolved here: no environment variable and no prompt file is read, so a file loads with
-its keys unset. Everything that can be wrong with a file raises ``ValueError``, with the owner's
-message unchanged for a field-level problem, so the entry point has one thing to catch.
+Loaded like every config of the family: from a dict, a JSON string or a JSON file. Nothing is
+resolved here: no environment variable and no prompt file is read, so a file loads with its keys
+unset. Everything that can be wrong with a file raises ``ValueError``, so the entry point has one
+thing to catch.
 """
 
 from __future__ import annotations
 
+import copy
+import json
 import os
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
-from asr_engine.config import ASREngineConfig
-from reachy_mini_bridge.config import ReachyMiniConfig
-from tts_engine.config import TTSEngineConfig
-from wica.config import WicaConfig
-from wica_interaction.computer.config import (
-    CameraConfig,
-    ComputerConfig,
-    _audio_processing_config,  # pyright: ignore[reportPrivateUsage]
-)
-from wica_interaction.config import AppConfig, engine_block, read_config_file
-from wica_interaction.reachy.config import ReachyConfig
+from wica_interaction.config import WicaInteractionConfig, read_config_file
 
-# Every top-level key a file may carry; the first two are required. Absent and `null` mean off.
-SECTIONS = frozenset({"wica", "game", "asr", "tts", "audio_processing", "reachy"})
-REQUIRED_SECTIONS = ("wica", "game")
+# The two top-level keys a file carries, both required.
+SECTIONS = ("game", "wica_interaction")
+# The body the robot falls back to (specs/configuration.md, "The fallback").
+FALLBACK_BODY = "computer"
 
 
 # --- The `game` section ---------------------------------------------------------------------------
@@ -173,132 +167,103 @@ class GameConfig:
 
 @dataclass(frozen=True)
 class PictionagentConfig:
-    """What a session is built from. ``asr`` is ``None`` without speech recognition. ``body`` is
-    WICA Interaction's config object for the embodiment to build: the loader always sets it (the
-    robot, or the computer with or without a voice); ``None``, for a config built in code, means
-    the computer without a voice."""
+    """What a session is built from: the game's settings, the WICA Interaction config, and, on a
+    robot, the same config with the computer as the body, what the session falls back to when the
+    robot cannot be entered (specs/configuration.md)."""
 
-    wica: WicaConfig
-    game: GameConfig = field(default_factory=GameConfig)
-    asr: ASREngineConfig | None = None
-    body: ComputerConfig | ReachyConfig | None = None
+    game: GameConfig
+    wica_interaction: WicaInteractionConfig
+    fallback: WicaInteractionConfig | None = None
 
-
-def config_problems(data: Mapping[str, Any]) -> list[str]:
-    """What is wrong across the sections of *data*, in plain words; empty when nothing is.
-
-    An absent and a ``null`` section are alike (off)."""
-    on = {key for key in SECTIONS if data.get(key) is not None}
-    problems: list[str] = []
-    if "reachy" in on and "tts" in on:
-        problems.append(
-            "'reachy' and 'tts' cannot both be set: the robot speaks with its own voice, "
-            "configured in its section"
-        )
-    if "reachy" in on and "audio_processing" in on:
-        problems.append(
-            "'reachy' and 'audio_processing' cannot both be set: the robot cancels its own echo"
-        )
-    if "audio_processing" in on and "asr" not in on:
-        problems.append(
-            "'audio_processing' needs 'asr': it cleans the microphone the recogniser reads"
-        )
-    return problems
-
-
-def load_config(path: str) -> PictionagentConfig:
-    """Load the config file at *path* (specs/configuration.md, "The loader").
-
-    In order: read and parse the file, refuse an unknown section, a missing required one and a
-    broken rule across sections, then hand each section to its owner's loader. Relative paths
-    resolve against the file's directory. Raises ``ValueError`` for anything wrong with the file.
-    """
-    data = read_config_file(path)
-    unknown = sorted(set(data) - SECTIONS)
-    if unknown:
-        raise ValueError(
-            f"config file {path!r}: unknown section(s): "
-            f"{', '.join(repr(k) for k in unknown)}"
-        )
-    missing = [key for key in REQUIRED_SECTIONS if data.get(key) is None]
-    if missing:
-        raise ValueError(
-            f"config file {path!r} is missing required section(s): "
-            f"{', '.join(repr(k) for k in missing)}"
-        )
-    problems = config_problems(data)
-    if problems:
-        raise ValueError(f"config file {path!r}: {problems[0]}")
-
-    base_dir = os.path.dirname(path)
-    wica = WicaConfig.from_dict(data["wica"], base_dir=base_dir)
-    game = GameConfig.from_dict(data["game"], path=path)
-    asr = (
-        ASREngineConfig.from_dict(
-            engine_block(data["asr"], name="asr", path=path), base_dir=base_dir
-        )
-        if data.get("asr") is not None
-        else None
-    )
-    return PictionagentConfig(
-        wica=wica,
-        game=game,
-        asr=asr,
-        body=_body(data, wica=wica, asr=asr, path=path, base_dir=base_dir),
-    )
-
-
-def _app(wica: WicaConfig, asr: ASREngineConfig | None) -> AppConfig:
-    """WICA Interaction's shared sections. Its speech-recognition field is required: without an
-    `asr` section it gets ``ASREngineConfig()``, every field at its default, which nothing reads —
-    of both embodiments only the computer's audio processing does, and the rules across sections
-    allow it only together with `asr`."""
-    return AppConfig(
-        wica=wica, asr_engine=asr if asr is not None else ASREngineConfig()
-    )
-
-
-def voiceless_computer(wica: WicaConfig, asr: ASREngineConfig | None) -> ComputerConfig:
-    """The computer with no voice and no processing: the body of a config with neither `reachy`
-    nor `tts`, and the one a session falls back to when the robot cannot be entered."""
-    return ComputerConfig(
-        app=_app(wica, asr),
-        tts_engine=None,
-        audio_processing=_audio_processing_config(None, path=""),
-        camera=CameraConfig(),
-    )
-
-
-def _body(
-    data: Mapping[str, Any],
-    *,
-    wica: WicaConfig,
-    asr: ASREngineConfig | None,
-    path: str,
-    base_dir: str,
-) -> ComputerConfig | ReachyConfig:
-    """The body the sections describe: `reachy` gives the robot; otherwise the computer, with the
-    `tts` section as its voice, or none."""
-    app = _app(wica, asr)
-    reachy = data.get("reachy")
-    if reachy is not None:
-        if not isinstance(reachy, dict):
-            message = f"config file {path!r}: section 'reachy' must be an object"
-            raise ValueError(message)
-        return ReachyConfig(
-            app=app, reachy=ReachyMiniConfig.from_dict(reachy, base_dir=base_dir)
-        )
-    return ComputerConfig(
-        app=app,
-        tts_engine=(
-            TTSEngineConfig.from_dict(
-                engine_block(data["tts"], name="tts", path=path), base_dir=base_dir
+    @classmethod
+    def from_dict(
+        cls,
+        data: Mapping[str, Any],
+        *,
+        base_dir: str | None = None,
+        source: str | None = None,
+    ) -> PictionagentConfig:
+        """From an already-parsed document. Relative paths (the persona file) resolve against
+        *base_dir*, the working directory when ``None``; *source* names the document in error
+        messages."""
+        where = source if source is not None else "<config>"
+        unknown = sorted(set(data) - set(SECTIONS))
+        if unknown:
+            raise ValueError(
+                f"config file {where!r}: unknown section(s): "
+                f"{', '.join(repr(k) for k in unknown)} (a file holds {SECTIONS[0]!r} and "
+                f"{SECTIONS[1]!r})"
             )
-            if data.get("tts") is not None
-            else None
-        ),
-        audio_processing=_audio_processing_config(
-            data.get("audio_processing"), path=path
-        ),
-        camera=CameraConfig(),
-    )
+        missing = [key for key in SECTIONS if data.get(key) is None]
+        if missing:
+            raise ValueError(
+                f"config file {where!r} is missing required section(s): "
+                f"{', '.join(repr(k) for k in missing)}"
+            )
+        game = GameConfig.from_dict(data["game"], path=where)
+        section = data["wica_interaction"]
+        if not isinstance(section, Mapping):
+            raise ValueError(  # noqa: TRY004 - one error type for a bad file
+                f"config file {where!r}: section 'wica_interaction' must be an object "
+                "(a WICA Interaction config)"
+            )
+        inner = f"{where}: wica_interaction"
+        interaction = WicaInteractionConfig.from_dict(
+            section, base_dir=base_dir, source=inner
+        )
+        fallback = None
+        if interaction.body.body != FALLBACK_BODY:
+            fallback = WicaInteractionConfig.from_dict(
+                _on_the_computer(section),
+                base_dir=base_dir,
+                source=f"{inner} (fallback)",
+            )
+        return cls(game=game, wica_interaction=interaction, fallback=fallback)
+
+    @classmethod
+    def from_json(
+        cls, text: str, *, base_dir: str | None = None, source: str | None = None
+    ) -> PictionagentConfig:
+        """From a JSON string: like ``from_dict``, a key written twice refused."""
+        where = source if source is not None else "<config>"
+        return cls.from_dict(_parse(text, where), base_dir=base_dir, source=where)
+
+    @classmethod
+    def from_json_file(cls, path: str) -> PictionagentConfig:
+        """From a JSON file, its relative paths resolving against the file's directory."""
+        return cls.from_dict(
+            read_config_file(path), base_dir=os.path.dirname(path), source=path
+        )
+
+
+def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """A JSON object's pairs as a dict, a key written twice refused: ``json`` keeps the last
+    silently, and a duplicated key must never load as the other value."""
+    seen: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in seen:
+            raise ValueError(f"key {key!r} is written twice")
+        seen[key] = value
+    return seen
+
+
+def _parse(text: str, where: str) -> dict[str, Any]:
+    """*text* as a JSON object; ``ValueError`` naming *where* otherwise."""
+    try:
+        data = json.loads(text, object_pairs_hook=_unique_keys)
+    except ValueError as exc:
+        raise ValueError(f"invalid JSON in config file {where!r}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"config file {where!r} must contain a JSON object")  # noqa: TRY004
+    return data
+
+
+def _on_the_computer(section: Mapping[str, Any]) -> dict[str, Any]:
+    """*section* with the computer as the body and no capability of its catalogue activated, the
+    definitions kept (specs/configuration.md, "The fallback")."""
+    fallback = copy.deepcopy(dict(section))
+    fallback["embodiments"] = {FALLBACK_BODY: {"type": FALLBACK_BODY}}
+    activated = dict(fallback.get("activated") or {})
+    activated["embodiment"] = {"name": FALLBACK_BODY, "capabilities": []}
+    fallback["activated"] = activated
+    return fallback

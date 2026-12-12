@@ -13,7 +13,7 @@ import logging
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from pictionagent.config import load_config
+from pictionagent.config import PictionagentConfig
 from pictionagent.controller import GameController
 
 logger = logging.getLogger(__name__)
@@ -32,7 +32,7 @@ def _default_page(controller: GameController) -> Any:
 def open_controller(path: str) -> GameController:
     """The controller for the config at *path*, or a degraded one carrying why it cannot load."""
     try:
-        config = load_config(path)
+        config = PictionagentConfig.from_json_file(path)
     except ValueError as exc:
         logger.warning("the config could not be loaded: %s", exc)
         return GameController.degraded(str(exc))
