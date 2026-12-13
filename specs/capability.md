@@ -31,6 +31,8 @@ class GameCapability(Capability):
         game: GameConfig,
         setup: Setup,
         play_emotion: PlayEmotion | None = None,
+        voice_busy: VoiceBusy
+        | None = None,  # whether the host's voice is still speaking
     ) -> None: ...
 
     drawer: Drawer  # the playback device the page's canvas follows
@@ -41,7 +43,7 @@ class GameCapability(Capability):
 |---|---|
 | `name` | `"pictionagent"`, which is also the name of its prompt section |
 | `entries` | The game's World entries ([world.md](world.md)), declared as WICA Interaction's `InputEntry` records: five shown to the model, six with `include_in_prompt=False` |
-| `commands` | `build_commands(world, drawer, generate=…, grace_seconds=…)` ([commands.md](commands.md)), then `celebrate` when `play_emotion` is given ("The celebration", below) |
+| `commands` | `build_commands(world, drawer, generate=…, grace_seconds=…, voice_busy=…)` ([commands.md](commands.md)), then `celebrate` when `play_emotion` is given ("The celebration", below) |
 | `guards` | `announced_drawing()` ([commands.md](commands.md)) |
 | `instructions` | The game's section of the host's prompt ([persona.md](persona.md)): the game rules, and the fragments the session's `setup` calls for |
 | `producer` | `GameProducer` (below) |

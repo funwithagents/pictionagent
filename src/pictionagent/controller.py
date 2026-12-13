@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Any, Literal
 
-from wica import Command, World
+from wica import Command, CommandExecution, Wica, World
 from wica.config import ConfigError
 from wica.contrib.gradio import ReactionLog, TranscriptLog
 from wica_interaction.capabilities.hearing import (
@@ -41,7 +41,12 @@ from wica_interaction.session import Session
 
 from pictionagent.board import RoundView
 from pictionagent.capability import GameCapability
-from pictionagent.commands import PLAY_EMOTION_COMMAND, Generate, PlayEmotion
+from pictionagent.commands import (
+    PLAY_EMOTION_COMMAND,
+    Generate,
+    PlayEmotion,
+    VoiceBusy,
+)
 from pictionagent.config import GameConfig, PictionagentConfig
 from pictionagent.conversation import LastLines, LinesView, mask_secret, with_labels
 from pictionagent.drawer import Drawer
@@ -172,6 +177,11 @@ class GameController:
                     ),
                 ),
                 play_emotion=play_emotion,
+                voice_busy=(
+                    _voice_busy(session.wica)
+                    if spoken and session.wica is not None
+                    else None
+                ),
             )
             session.add(self.game)
         self._page: PageCapability | None = PageCapability(has_output=True)
@@ -346,6 +356,38 @@ def _read_persona(path: str | None) -> str:
             return file.read()
     except OSError as exc:
         raise ConfigError(f"could not read persona file {path}: {exc}") from exc
+
+
+# Where WICA records each Command call: one World entry per call, its state `running` until done.
+_COMMAND_KEY_PREFIX = "agent:command:"
+
+
+def _voice_busy(wica: Wica) -> VoiceBusy:
+    """Whether the host's voice is still speaking: a call of the output Command, named as the
+    agent names it now, still `running` in the World."""
+
+    def busy() -> bool:
+        name = wica.agent.output_command_name
+        if name is None:
+            return False
+        world = wica.world
+        keys = world.keys()  # World is not a mapping: its registered keys, a snapshot
+        for key in keys:
+            if not key.startswith(_COMMAND_KEY_PREFIX):
+                continue
+            try:
+                call = world.get(key)
+            except KeyError:  # registered, not yet written
+                continue
+            if (
+                isinstance(call, CommandExecution)
+                and call.name == name
+                and call.state == "running"
+            ):
+                return True
+        return False
+
+    return busy
 
 
 def _play_emotion(session: Session) -> PlayEmotion | None:

@@ -21,6 +21,7 @@ from pictionagent.board import GameBoard
 from pictionagent.commands import (
     Generate,
     PlayEmotion,
+    VoiceBusy,
     announced_drawing,
     build_celebrate,
     build_commands,
@@ -83,14 +84,20 @@ class GameCapability(Capability):
         game: GameConfig,
         setup: Setup,
         play_emotion: PlayEmotion | None = None,
+        voice_busy: VoiceBusy | None = None,
     ) -> None:
         """*setup* is what the session holds besides the game; *play_emotion* the body's own, when
         it plays emotions, over which `celebrate` is built. ``setup.acts`` is whether there is
-        one."""
+        one. *voice_busy* says whether the host's voice is still speaking: the countdown starts
+        once its announcement has been heard."""
         self.drawer = drawer
         self.board = GameBoard(drawer, world)
         commands: list[Callable[..., Any]] = build_commands(
-            world, drawer, generate=generate, grace_seconds=game.grace_seconds
+            world,
+            drawer,
+            generate=generate,
+            grace_seconds=game.grace_seconds,
+            voice_busy=voice_busy,
         )
         if play_emotion is not None:
             commands.append(build_celebrate(play_emotion, game.celebration_emotions))

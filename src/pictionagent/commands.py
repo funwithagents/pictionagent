@@ -39,6 +39,14 @@ from pictionagent.drawing_generator import GeneratedDrawing
 Generate = Callable[[str], GeneratedDrawing]
 
 # The phases in which a round is live; `start_round` is refused in these.
+# Whether the host's voice is still speaking: the countdown waits for it (`start_grace_period`).
+VoiceBusy = Callable[[], bool]
+
+# How often a countdown checks whether its announcement has been heard, and the longest it waits
+# for that before counting anyway: a voice that never reports the end must not freeze the round.
+_HEARD_POLL_S = 0.05
+_HEARD_WAIT_MAX_S = 30.0
+
 _LIVE_PHASES = frozenset({w.GamePhase.CHOOSING, w.GamePhase.DRAWING, w.GamePhase.GRACE})
 # The phases in which the round has no drawing yet; `draw_item` is refused in the others.
 _BEFORE_DRAWING = frozenset({w.GamePhase.IDLE, w.GamePhase.CHOOSING})
@@ -111,14 +119,21 @@ def build_celebrate(
 
 
 def build_commands(
-    world: World, drawer: Drawer, *, generate: Generate, grace_seconds: int = 20
+    world: World,
+    drawer: Drawer,
+    *,
+    generate: Generate,
+    grace_seconds: int = 20,
+    voice_busy: VoiceBusy | None = None,
 ) -> list[Callable[..., Any]]:
     """The game's Commands bound to *world*, *drawer* and *generate*, in registration order.
 
     Each reply ends with the next move and what to tell the players about it: the model reads a
     Command's result right before its next step, which steers it more surely than a rule in its
     system prompt (specs/commands.md, "Replies say what comes next"). *grace_seconds* is the
-    countdown the reply after the drawing names."""
+    countdown the reply after the drawing names. *voice_busy* says whether the host's voice is
+    still speaking, so the countdown starts once its announcement has been heard; ``None``, no
+    voice to wait for."""
 
     # Wakes a waiting `start_grace_period` early, so an overtaken countdown never writes `expired`
     # into a resolved round, or into the next one. Cleared by each countdown before it arms.
@@ -175,22 +190,38 @@ def build_commands(
         available = ", ".join(categories) if categories else "(none)"
         return f"{category!r} is not an available category. Choose one of: {available}."
 
+    async def _announced() -> None:
+        """Return once the host's voice has finished — the players have heard how long they
+        have — or the countdown was stopped, or after ``_HEARD_WAIT_MAX_S`` at most."""
+        if voice_busy is None:
+            return
+        waited = 0.0
+        while voice_busy() and not grace_stop.is_set() and waited < _HEARD_WAIT_MAX_S:
+            await asyncio.sleep(_HEARD_POLL_S)
+            waited += _HEARD_POLL_S
+
     async def start_grace_period(seconds: int) -> str:
         """Start the countdown once the drawing has finished on its own, with the number of
-        seconds the players have left to guess. When it completes, time is up: reveal and end the
+        seconds the players have left to guess. The seconds count from the end of what you are
+        saying, so the players get all of them. When it completes, time is up: reveal and end the
         round. Guessing stays open the whole time."""
         grace_stop.clear()
-        # The end first, so a page that sees `running` can already count down to it.
-        world.update(w.GRACE_ENDS_AT, datetime.now(UTC) + timedelta(seconds=seconds))
+        # The grace phase opens at once; its end is known once the announcement has been heard,
+        # and the page shows the countdown from then.
         world.update(w.GRACE_STATUS, w.GraceStatus.RUNNING)
-        try:
-            await asyncio.wait_for(grace_stop.wait(), timeout=seconds)
-        except TimeoutError:
-            world.update(w.GRACE_STATUS, w.GraceStatus.EXPIRED)
-            return (
-                f"The {seconds}-second grace period is up. In the same response: tell the players "
-                'time is up, do your reveal build-up, and call end_round("revealed").'
+        await _announced()
+        if not grace_stop.is_set():  # not already stopped during the announcement
+            world.update(
+                w.GRACE_ENDS_AT, datetime.now(UTC) + timedelta(seconds=seconds)
             )
+            try:
+                await asyncio.wait_for(grace_stop.wait(), timeout=seconds)
+            except TimeoutError:
+                world.update(w.GRACE_STATUS, w.GraceStatus.EXPIRED)
+                return (
+                    f"The {seconds}-second grace period is up. In the same response: tell the "
+                    'players time is up, do your reveal build-up, and call end_round("revealed").'
+                )
         # Stopped early, by stop_grace_period or by end_round: `cancelled`, never `expired`.
         world.update(w.GRACE_STATUS, w.GraceStatus.CANCELLED)
         return "Grace period stopped — end the round."

@@ -25,7 +25,7 @@ Out of scope: the entries these Commands read and write ([world.md](world.md)), 
 | `set_category(category)` | sync | Writes `selected_category` if the argument matches an entry of `categories` (case-insensitive, stored in its canonical form); otherwise refuses and lists the categories. |
 | `draw_item(item)` | long-running, network | Writes `secret_item` and `drawing_status = generating`, generates the points and the source image, writes `drawing_points`, `drawing_image` and `running`, plays the drawing on the `Drawer`, then writes `done` or `stopped`. Its completion wakes the host. Refused while a picture is being generated, and once the round has its drawing. No reply of it repeats the item: the conversation shows every Command's result ([page.md](page.md), "The secret"). |
 | `stop_drawing()` | sync | Asks the running drawing to finish at the next segment. |
-| `start_grace_period(seconds)` | long-running | Writes `grace_ends_at` (now plus `seconds`), then `grace_status = running`, waits up to `seconds`, then writes `expired`; if stopped first, writes `cancelled`. Its completion wakes the host. |
+| `start_grace_period(seconds)` | long-running | Writes `grace_status = running`, waits until the host's voice has finished the line announcing the countdown ("The countdown starts once heard", below), then writes `grace_ends_at` (now plus `seconds`), waits up to `seconds`, then writes `expired`; if stopped first, during the line or the countdown, writes `cancelled`. Its completion wakes the host. |
 | `stop_grace_period()` | sync | Asks the running countdown to finish early. No effect when none runs. |
 | `end_round(outcome)` | sync | Commits `round_outcome` (`guessed`, `revealed` or `cancelled`), first-writer-wins, after stopping any running drawing and countdown. |
 | `clear_drawing()` | sync | Clears the picture only: the drawing payload and the drawing surfaces. Does not touch the round. |
@@ -80,6 +80,8 @@ These guards are sound because the agent, the Commands and the World listeners a
 
 **The grace-stop signal.** `start_grace_period` waits on an `asyncio.Event` with a timeout. On timeout it writes `expired`. When the signal is set, by `stop_grace_period` or by `end_round`, it wakes early and writes `cancelled`, never `expired`. Each start clears the signal first, so a stale stop cannot leak into the next round. Without this, a countdown overtaken by a correct guess would still fire later and could write `expired` into the following round.
 
+**The countdown starts once heard.** The host announces the countdown and calls `start_grace_period` in the same response, so the call starts while the announcement is still being spoken: counting from then would give the players less than they were told, and a countdown shorter than its announcement would end while the host still speaks. The host is taught to say nothing new while its voice runs, so it let that completion pass, and with nothing else to wake it the round never ended — measured in the end-to-end tier, with a 3-second grace and a line of about four. So the countdown waits for the voice first: the round is in its grace phase from the call (`running`, guessing open, a right guess stops it as during the countdown), and `grace_ends_at` is written when the line has been heard, so the page shows the countdown from there. Whether the voice is speaking is the session's to say: `build_commands` takes `voice_busy`, a call of the output Command still `running` in the World, and none with a text voice, which has nothing to wait for. A voice that never reports the end delays the countdown by 30 seconds at most.
+
 ### Building the Commands
 
 ```python
@@ -89,12 +91,14 @@ def build_commands(
     *,
     generate: Callable[[str], GeneratedDrawing],
     grace_seconds: int = 20,
+    voice_busy: Callable[[], bool] | None = None,
 ) -> list[Callable[..., Any]]
 ```
 
 - The Commands are closures over `world`, `drawer` and `generate`, so their signatures carry only real game arguments. Neither the World nor the Drawer reaches the tool schema.
 - The session constructs the single `Drawer` and passes it in, so the board can subscribe to the same instance ([session.md](session.md)).
 - `generate` is the blocking concept-to-points function ([drawing.md](drawing.md)), already bound to its settings by the session. `draw_item` runs it in a worker thread so the loop is not stalled. It is a parameter so the fast tests pass a fake and never touch the network.
+- `voice_busy` says whether the host's voice is still speaking; the countdown waits for it ("The countdown starts once heard", above). `None`, there is no voice to wait for.
 - The grace-stop `asyncio.Event` and the drawing-turn counter are private to the closure.
 - The list is returned in registration order.
 

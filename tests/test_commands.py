@@ -13,6 +13,7 @@ import pytest
 from wica import World
 from wica.guards import ModelResponse, ProposedCommand, Retry
 
+from pictionagent import commands as commands_module
 from pictionagent import world as w
 from pictionagent.commands import (
     announced_drawing,
@@ -37,6 +38,7 @@ class Game:
         *,
         delay_ms: float = 0,
         generate: Callable[[str], GeneratedDrawing] = fixed_generate,
+        voice_busy: Callable[[], bool] | None = None,
     ) -> None:
         self.loop = loop
         self.world = world
@@ -47,7 +49,9 @@ class Game:
         self.drawer.drawing_cleared.subscribe(self._cleared)
         self.commands: Commands = {
             fn.__name__: fn
-            for fn in build_commands(world, self.drawer, generate=generate)
+            for fn in build_commands(
+                world, self.drawer, generate=generate, voice_busy=voice_busy
+            )
         }
 
     def _cleared(self, _payload: None) -> None:
@@ -306,12 +310,72 @@ def test_a_stale_stop_does_not_shorten_the_next_countdown(game: Game) -> None:
     assert game.world.get(w.GRACE_STATUS) is GraceStatus.EXPIRED
 
 
+class Voice:
+    """The host's voice as the countdown sees it: speaking until a test says it has finished."""
+
+    def __init__(self) -> None:
+        self.speaking = True
+
+    def __call__(self) -> bool:
+        return self.speaking
+
+
+def test_the_countdown_starts_once_its_announcement_has_been_heard(
+    loop: asyncio.AbstractEventLoop, world: World
+) -> None:
+    """The players get every announced second, counted from the end of the line that tells them:
+    while it plays the round is in its grace phase, guessing open, with no end yet; once it has
+    been heard the countdown runs its whole length."""
+    voice = Voice()
+    game = Game(loop, world, voice_busy=voice)
+    grace = game.start("start_grace_period", 1)
+    wait_for(lambda: world.get(w.GRACE_STATUS) is GraceStatus.RUNNING)
+    game.phase_is(GamePhase.GRACE)
+
+    threading.Event().wait(0.3)  # still speaking: no end, nothing expired
+    assert world.get(w.GRACE_ENDS_AT) is None
+    assert not grace.done()
+
+    heard = datetime.now(UTC)
+    voice.speaking = False
+    wait_for(lambda: world.get(w.GRACE_ENDS_AT) is not None)
+    assert world.get(w.GRACE_ENDS_AT) >= heard + timedelta(seconds=1)
+
+    assert "is up" in grace.result(5)
+    assert datetime.now(UTC) >= heard + timedelta(seconds=1)
+    assert world.get(w.GRACE_STATUS) is GraceStatus.EXPIRED
+
+
+def test_a_right_guess_during_the_announcement_cancels_the_countdown(
+    loop: asyncio.AbstractEventLoop, world: World
+) -> None:
+    game = Game(loop, world, voice_busy=Voice())
+    grace = game.start("start_grace_period", 30)
+    wait_for(lambda: world.get(w.GRACE_STATUS) is GraceStatus.RUNNING)
+
+    game("stop_grace_period")
+
+    assert grace.result(5) == "Grace period stopped — end the round."
+    assert world.get(w.GRACE_STATUS) is GraceStatus.CANCELLED
+    assert world.get(w.GRACE_ENDS_AT) is None  # it never started counting
+
+
+def test_a_voice_that_never_finishes_does_not_freeze_the_round(
+    loop: asyncio.AbstractEventLoop, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(commands_module, "_HEARD_WAIT_MAX_S", 0.2)
+    game = Game(loop, world, voice_busy=Voice())
+
+    assert "is up" in game.start("start_grace_period", 0).result(5)
+    assert world.get(w.GRACE_STATUS) is GraceStatus.EXPIRED
+
+
 def test_a_countdown_says_when_it_ends_and_a_new_round_forgets_it(
     game: Game,
 ) -> None:
     before = datetime.now(UTC)
     grace = game.start("start_grace_period", 30)
-    wait_for(lambda: game.world.get(w.GRACE_STATUS) is GraceStatus.RUNNING)
+    wait_for(lambda: game.world.get(w.GRACE_ENDS_AT) is not None)
 
     ends_at = game.world.get(w.GRACE_ENDS_AT)
     assert ends_at is not None

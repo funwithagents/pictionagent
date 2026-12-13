@@ -65,7 +65,7 @@ Two properties keep the host from losing its place:
 Round time is the drawing time plus the grace duration; guessing is open during both.
 
 - **Drawing time** is the sum of the per-segment paces ([drawing.md](drawing.md)): about fifteen seconds at the defaults.
-- **Grace duration** is the `grace_seconds` field of the `game` section, default 20. The host passes it to `start_grace_period(seconds)` and says it to the players; the game-rules fragment is rendered with the configured value, so the two agree.
+- **Grace duration** is the `grace_seconds` field of the `game` section, default 20. The host passes it to `start_grace_period(seconds)` and says it to the players; the game-rules fragment is rendered with the configured value, so the two agree. The seconds count from the end of the line that announces them, so the players get all of them ([commands.md](commands.md), "The countdown starts once heard").
 - The two timed moments, the drawing finishing and the grace expiring, are not separate inputs. They reach the host as the **completions** of the long-running `draw_item` and `start_grace_period` Commands.
 
 ### Few moves to the drawing

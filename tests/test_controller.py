@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 from asr_engine.config import ASREngineConfig
-from wica import OutputStream, TextPart
+from wica import OutputStream, TextPart, World
 from wica.config import WicaConfig
 from wica_interaction.capabilities.hearing import SPEECH_INPUT
 from wica_interaction.capabilities.page import TYPED_INPUT
@@ -741,3 +741,42 @@ def test_not_even_a_computer_still_plays_by_typing(
         assert wica.agent.output_command_name == "say"
     finally:
         controller.close()
+
+
+# --- The voice the countdown waits for -------------------------------------------------------------
+
+
+def test_the_voice_is_busy_while_a_call_of_the_output_command_runs(
+    world: World,
+) -> None:
+    """What the countdown asks: a call of the output Command, as the agent names it, still
+    `running` in the World. Another Command running, or the voice's call done, is not speaking."""
+    from types import SimpleNamespace
+
+    from wica import CommandExecution
+
+    from pictionagent.controller import _voice_busy
+
+    for key in ("agent:command:c1", "agent:command:c2"):
+        world.register(key, CommandExecution, serialize_fn=lambda _v, _p: [])
+    agent = SimpleNamespace(output_command_name="say")
+    busy = _voice_busy(SimpleNamespace(agent=agent, world=world))  # pyright: ignore[reportArgumentType]
+
+    assert not busy()  # registered, nothing written yet
+    world.update(
+        "agent:command:c1", CommandExecution(name="draw_item", args={}, state="running")
+    )
+    assert not busy()
+    world.update(
+        "agent:command:c2", CommandExecution(name="say", args={}, state="running")
+    )
+    assert busy()
+    world.update(
+        "agent:command:c2", CommandExecution(name="say", args={}, state="complete")
+    )
+    assert not busy()
+    agent.output_command_name = None  # no voice at all
+    world.update(
+        "agent:command:c2", CommandExecution(name="say", args={}, state="running")
+    )
+    assert not busy()
