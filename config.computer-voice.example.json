@@ -24,11 +24,8 @@
       "computer": {
         "type": "computer",
         "config": {
-          "tts": {
-            "module": {
-              "type": "phonon",
-              "voice": "Micah"
-            }
+          "speaker": {
+            "device": null
           },
           "audio_processing": {
             "echo_cancellation": {
@@ -44,6 +41,15 @@
       }
     },
     "capabilities": {
+      "speech": {
+        "type": "speech",
+        "config": {
+          "module": {
+            "type": "phonon",
+            "voice": "Micah"
+          }
+        }
+      },
       "hearing": {
         "type": "hearing",
         "config": {
@@ -62,11 +68,14 @@
     "activated": {
       "embodiment": {
         "name": "computer",
-        "capabilities": [
-          "speech"
-        ]
+        "devices": [
+          "microphone",
+          "speaker"
+        ],
+        "capabilities": []
       },
       "capabilities": [
+        "speech",
         "hearing"
       ]
     }

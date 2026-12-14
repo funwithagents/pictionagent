@@ -54,16 +54,17 @@ Three rules shape it:
 
 The constructor works in this order. Each step that can fail on a missing key, extra or device is one line of the session's `missing`; the build never raises for those.
 
-1. **The session**: WICA Interaction's `Session()`, which owns the loop.
-2. **The body**, from `config.wica_interaction.body`: a `ReachyEmbodiment` or a `ComputerEmbodiment`, entered on the loop with `session.enter`, once each activated definition's class has `prepare`d it (what must happen on this thread before a body is entered). If the robot cannot be entered, its reason is a line, and the session goes on with the config's fallback ([configuration.md](configuration.md), "The fallback"): the computer, without a voice, entered instead (its definitions prepared first too), so the game stays playable by typing. Only if the computer itself cannot be entered does the session go on with no body.
-3. **The capabilities of the config**, built as WICA Interaction's app builds them: the body's activated ones from its `capabilities()`, then each activated definition (`hearing`) through its class's `from_definition`, over the entered body. A capability that fails to build (a recogniser's key unset) is a line, the rest up.
-4. **The agent**: the persona file read, then `session.init_agent(config.wica, persona=…)`. A missing key, an unreadable persona file or a missing provider extra is a line, and the session goes on without an agent: the page opens with the banner, and nothing answers.
-5. **Adding** them to the session, in the order of the prompt ([persona.md](persona.md), "The prompt"):
-   1. the body's capabilities, each section named `<body>.<capability>`;
-   2. the definitions (`hearing`);
-   3. without a spoken voice (no capability added a voice), the **text voice**, a capability of the game's app: WICA Interaction's `TextVoice.say` as the output and `speaking_text.md` as its section ([persona.md](persona.md), "The text voice");
-   4. **the game**, `GameCapability` ([capability.md](capability.md)), with its `Setup` read from what was added: `spoken` (the voice is a body's `speech`), `hears_speech` (`hearing` is there), `robot` (the entered body is the robot), `acts` (a `play_emotion` is among the added Commands), `perceives` (the robot's `people` is there). Its `celebrate` is built over that `play_emotion`. The drawing token is read here, from the variable the `game` section names; unset, it is a line saying no round can be played until it is;
-   5. **the page**, WICA Interaction's `PageCapability`, typed text as `typed_input`.
+Steps 1 to 4 are WICA Interaction's own build of what a config describes, `Session.from_config(config.wica_interaction, embodiment=…)`: the game does not copy it.
+
+1. **The session**, which owns the loop.
+2. **The body** the config describes, a `ReachyEmbodiment` or a `ComputerEmbodiment`, constructed through its class and entered on the loop, once each activated definition's class has prepared it (what must happen on this thread before a body is entered). If the robot cannot be entered, its reason is a line, that session is closed, and one is built from the config's fallback ([configuration.md](configuration.md), "The fallback"), the first one's lines kept: the computer, without a voice, so the game stays playable by typing. Only if the computer itself cannot be entered does the session go on with no body.
+3. **The capabilities of the config**: the body's activated ones, then each activated definition (`hearing`, a `speech` on the computer), each over the device of the body it needs. A capability that fails to build (a recogniser's key unset) is a line, the rest up.
+4. **The agent**: the persona file read, then the agent built. A missing key, an unreadable persona file or a missing provider extra is a line, and the session goes on without an agent: the page opens with the banner, and nothing answers.
+5. **Adding** what the game brings, after what the config named, in the order of the prompt ([persona.md](persona.md), "The prompt"):
+   1. (already added by step 3: the body's capabilities, each section named `<body>.<capability>`, then the definitions);
+   2. without a spoken voice (no capability added a voice), the **text voice**, a capability of the game's app: WICA Interaction's `TextVoice.say` as the output and `speaking_text.md` as its section ([persona.md](persona.md), "The text voice");
+   3. **the game**, `GameCapability` ([capability.md](capability.md)), with its `Setup` read from what was added: `spoken` (a `speech` capability has the voice, the body's own or one the config defines), `hears_speech` (`hearing` is there), `robot` (the entered body is the robot), `acts` (a `play_emotion` is among the added Commands), `perceives` (the robot's `people` is there). Its `celebrate` is built over that `play_emotion`. The drawing token is read here, from the variable the `game` section names; unset, it is a line saying no round can be played until it is;
+   4. **the page**, WICA Interaction's `PageCapability`, typed text as `typed_input`.
 
    Without an agent the game is not built: there is no World for it.
 6. **WICA's presenters**, the transcript and the reaction log, built over the agent with the game's display hook and the capabilities' entry labels ([page.md](page.md)), after `mask_secret`, so they see the first reaction with the secret hidden; and the subtitles' `LastLines`.

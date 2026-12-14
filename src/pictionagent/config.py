@@ -26,6 +26,8 @@ from wica_interaction.config import WicaInteractionConfig, read_config_file
 SECTIONS = ("game", "wica_interaction")
 # The body the robot falls back to (specs/configuration.md, "The fallback").
 FALLBACK_BODY = "computer"
+# The computer's devices, all on in the fallback: what its capabilities may need.
+FALLBACK_DEVICES = ("microphone", "speaker", "camera")
 
 
 # --- The `game` section ---------------------------------------------------------------------------
@@ -212,7 +214,8 @@ class PictionagentConfig:
             section, base_dir=base_dir, source=inner
         )
         fallback = None
-        if interaction.body.body != FALLBACK_BODY:
+        body_type = interaction.body_type
+        if body_type is None or body_type.type_name != FALLBACK_BODY:
             fallback = WicaInteractionConfig.from_dict(
                 _on_the_computer(section),
                 base_dir=base_dir,
@@ -259,11 +262,15 @@ def _parse(text: str, where: str) -> dict[str, Any]:
 
 
 def _on_the_computer(section: Mapping[str, Any]) -> dict[str, Any]:
-    """*section* with the computer as the body and no capability of its catalogue activated, the
-    definitions kept (specs/configuration.md, "The fallback")."""
+    """*section* with the computer as the body, its three devices activated and no capability of
+    its catalogue, the definitions kept (specs/configuration.md, "The fallback")."""
     fallback = copy.deepcopy(dict(section))
     fallback["embodiments"] = {FALLBACK_BODY: {"type": FALLBACK_BODY}}
     activated = dict(fallback.get("activated") or {})
-    activated["embodiment"] = {"name": FALLBACK_BODY, "capabilities": []}
+    activated["embodiment"] = {
+        "name": FALLBACK_BODY,
+        "devices": list(FALLBACK_DEVICES),
+        "capabilities": [],
+    }
     fallback["activated"] = activated
     return fallback

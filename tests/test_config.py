@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from wica_interaction import WicaInteractionConfig
 
 from pictionagent.config import DEFAULT_CATEGORIES, GameConfig, PictionagentConfig
 
@@ -42,6 +43,11 @@ ROBOT = {
 }
 
 
+def _kind(interaction: WicaInteractionConfig) -> str | None:
+    """The type of the body *interaction* describes: `computer`, `reachy`."""
+    return interaction.body_type.type_name if interaction.body_type else None
+
+
 def interaction(
     *,
     embodiments: dict[str, Any] | None = None,
@@ -55,7 +61,11 @@ def interaction(
         "wica": WICA,
         "embodiments": embodiments if embodiments is not None else COMPUTER,
         "activated": {
-            "embodiment": {"name": body[0], "capabilities": body[1]},
+            "embodiment": {
+                "name": body[0],
+                "devices": ["microphone"] if hearing else [],
+                "capabilities": body[1],
+            },
             "capabilities": ["hearing"] if hearing else [],
         },
         **extra,
@@ -93,7 +103,7 @@ def test_the_smallest_file_is_the_computer_without_a_voice(tmp_path: Path) -> No
     assert config.game == GameConfig()
     assert config.game.categories == DEFAULT_CATEGORIES
     inner = config.wica_interaction
-    assert inner.body.body == "computer"
+    assert _kind(inner) == "computer"
     assert inner.body.capabilities == ()
     assert inner.capabilities == ()
     assert inner.wica.agent.model == "claude-haiku-5-5"
@@ -178,10 +188,10 @@ def test_a_robot_falls_back_on_the_computer_with_hearing_kept(tmp_path: Path) ->
     )
     config = load(tmp_path, file(wica_interaction=section))
 
-    assert config.wica_interaction.body.body == "reachy"
+    assert _kind(config.wica_interaction) == "reachy"
     fallback = config.fallback
     assert fallback is not None
-    assert fallback.body.body == "computer"
+    assert _kind(fallback) == "computer"
     assert fallback.body.capabilities == ()
     assert [d.name for d in fallback.capabilities] == ["hearing"]
     # `hearing` parsed again against the computer's microphone, the default input device.
@@ -274,6 +284,4 @@ def test_each_committed_config_loads(path: str) -> None:
 
     assert config.wica_interaction.persona_file is not None
     assert Path(config.wica_interaction.persona_file).exists()
-    assert (config.fallback is not None) == (
-        config.wica_interaction.body.body == "reachy"
-    )
+    assert (config.fallback is not None) == (_kind(config.wica_interaction) == "reachy")

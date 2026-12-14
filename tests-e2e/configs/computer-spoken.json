@@ -19,23 +19,26 @@
       "computer": {
         "type": "computer",
         "config": {
-          "mic": {
+          "microphone": {
             "type": "input-device",
             "device": null
           },
-          "tts": {
-            "module": {
-              "type": "phonon",
-              "voice": "Micah"
-            },
-            "player": {
-              "device": null
-            }
+          "speaker": {
+            "device": null
           }
         }
       }
     },
     "capabilities": {
+      "speech": {
+        "type": "speech",
+        "config": {
+          "module": {
+            "type": "phonon",
+            "voice": "Micah"
+          }
+        }
+      },
       "hearing": {
         "type": "hearing",
         "config": {
@@ -50,11 +53,14 @@
     "activated": {
       "embodiment": {
         "name": "computer",
-        "capabilities": [
-          "speech"
-        ]
+        "devices": [
+          "microphone",
+          "speaker"
+        ],
+        "capabilities": []
       },
       "capabilities": [
+        "speech",
         "hearing"
       ]
     }

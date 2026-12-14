@@ -22,7 +22,7 @@ It is built on [WICA](https://github.com/funwithagents/wica-framework), and on [
 uv sync --dev
 ```
 
-The dev group installs everything the example configs use. To install only what one setup needs, pick the extras: `voice` and `audio-processing` for the computer, `reachy` (and `reachy-sim` for the simulator) for the robot, plus one extra per provider your config names (`wica-huggingface-hub`, `asr-mlx-audio`, `asr-silero`, `tts-phonon`…).
+The dev group installs everything the example configs use. To install only what one setup needs, pick the extras: `audio-processing` for the computer's echo cancellation, `reachy` (and `reachy-sim` for the simulator) for the robot, plus one extra per provider your config names (`wica-huggingface-hub`, `asr-mlx-audio`, `asr-silero`, `tts-phonon`…).
 
 ## Configure
 

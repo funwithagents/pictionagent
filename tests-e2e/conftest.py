@@ -193,8 +193,8 @@ def computer_spoken(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[
     require_env("DEEPGRAM_API_KEY")
     mic, voice, speaker, echo = _devices()
     values: dict[str, Any] = {
-        "wica_interaction.embodiments.computer.config.mic.device": mic,
-        "wica_interaction.embodiments.computer.config.tts.player.device": speaker,
+        "wica_interaction.embodiments.computer.config.microphone.device": mic,
+        "wica_interaction.embodiments.computer.config.speaker.device": speaker,
     }
     if echo is not None:
         values["wica_interaction.embodiments.computer.config.audio_processing"] = {
