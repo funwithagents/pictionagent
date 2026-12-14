@@ -26,7 +26,7 @@ Implements `specs/capability.md` and the specs it updates (`configuration.md`, `
 1. The pin and the lock.
 2. `config.py` and its tests, the example and end-to-end configs.
 3. `world.py`: the entries as `InputEntry`; `persona.py` and the fragments; `capability.py`; their tests.
-4. `controller.py` on `Session`; `conversation.py`; `page.py`; `app.py`.
+4. `controller.py` on `Session`, each activated definition prepared before its body is entered, no engine factory of its own (the tests' `hearing` is a subclass carrying a fake one); `conversation.py`; `page.py`; `app.py`.
 5. The fakes, the reactive host, the controller's whole rounds and the other tests.
 6. The end-to-end tier's conftest, scenarios and support.
 7. The project map, statuses.

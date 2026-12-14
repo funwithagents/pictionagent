@@ -55,7 +55,7 @@ Three rules shape it:
 The constructor works in this order. Each step that can fail on a missing key, extra or device is one line of the session's `missing`; the build never raises for those.
 
 1. **The session**: WICA Interaction's `Session()`, which owns the loop.
-2. **The body**, from `config.wica_interaction.body`: a `ReachyEmbodiment` or a `ComputerEmbodiment`, entered on the loop with `session.enter`. If the robot cannot be entered, its reason is a line, and the session goes on with the config's fallback ([configuration.md](configuration.md), "The fallback"): the computer, without a voice, entered instead, so the game stays playable by typing. Only if the computer itself cannot be entered does the session go on with no body.
+2. **The body**, from `config.wica_interaction.body`: a `ReachyEmbodiment` or a `ComputerEmbodiment`, entered on the loop with `session.enter`, once each activated definition's class has `prepare`d it (what must happen on this thread before a body is entered). If the robot cannot be entered, its reason is a line, and the session goes on with the config's fallback ([configuration.md](configuration.md), "The fallback"): the computer, without a voice, entered instead (its definitions prepared first too), so the game stays playable by typing. Only if the computer itself cannot be entered does the session go on with no body.
 3. **The capabilities of the config**, built as WICA Interaction's app builds them: the body's activated ones from its `capabilities()`, then each activated definition (`hearing`) through its class's `from_definition`, over the entered body. A capability that fails to build (a recogniser's key unset) is a line, the rest up.
 4. **The agent**: the persona file read, then `session.init_agent(config.wica, persona=…)`. A missing key, an unreadable persona file or a missing provider extra is a line, and the session goes on without an agent: the page opens with the banner, and nothing answers.
 5. **Adding** them to the session, in the order of the prompt ([persona.md](persona.md), "The prompt"):
@@ -105,7 +105,7 @@ It is `hearing`'s mic, WICA Interaction's `MutableMic` (its `specs/asr-bridge.md
 
 ### Test seams
 
-The constructor takes the body factory, the ASR engine factory and the `generate` function as keyword arguments; the engine factory reaches `hearing` through WICA Interaction's build context. The fast tests drive a whole round through the controller's public verbs over a fake body, a fake engine and a fake generator, and assert on `snapshot()`.
+The constructor takes the body factory and the `generate` function as keyword arguments. The fast tests drive a whole round through the controller's public verbs over a fake body, a fake engine and a fake generator, and assert on `snapshot()`; the fake engine comes with the config, whose `hearing` is a subclass of WICA Interaction's class handing its constructor a fake engine factory.
 
 The host in those tests is WICA's fake model made reactive (`tests/host.py`): instead of replaying a fixed script, one step per reasoning call, it decides each step from the game's state, one move at a time. How many reasoning calls a round takes depends on how wakes coalesce, so a fixed script would drift; a reactive host plays the same round whatever the timing.
 

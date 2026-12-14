@@ -25,11 +25,7 @@ from typing import Any, Literal
 from wica import Command, World
 from wica.config import ConfigError
 from wica.contrib.gradio import ReactionLog, TranscriptLog
-from wica_interaction.capabilities.hearing import (
-    AsrEngineFactory,
-    HearingCapability,
-    build_asr_engine,
-)
+from wica_interaction.capabilities.hearing import HearingCapability
 from wica_interaction.capabilities.page import PageCapability, TextVoice
 from wica_interaction.capability import BuildContext, Capability
 from wica_interaction.computer.config import ComputerConfig
@@ -109,7 +105,6 @@ class GameController:
         config: PictionagentConfig,
         *,
         body_factory: BodyFactory = build_body,
-        asr_engine_factory: AsrEngineFactory = build_asr_engine,
         generate: Generate | None = None,
     ) -> None:
         self._game_config: GameConfig = config.game
@@ -121,15 +116,17 @@ class GameController:
         # so the game stays playable by typing (specs/session.md, "Build").
         interaction = config.wica_interaction
         self.body: BodyKind = "none"
+        _prepare(interaction)
         if session.enter(body_factory(interaction.body)):
             self.body = interaction.body.body
         elif config.fallback is not None:
             interaction = config.fallback
+            _prepare(interaction)
             if session.enter(body_factory(interaction.body)):
                 self.body = interaction.body.body
 
         # 2. The capabilities the config activates, built over the entered body.
-        built = self._build_capabilities(interaction, asr_engine_factory)
+        built = self._build_capabilities(interaction)
 
         # 3. The agent.
         try:
@@ -213,7 +210,7 @@ class GameController:
     # --- Build helpers ----------------------------------------------------------------------------
 
     def _build_capabilities(
-        self, interaction: WicaInteractionConfig, asr_engine_factory: AsrEngineFactory
+        self, interaction: WicaInteractionConfig
     ) -> list[tuple[str, Capability]]:
         """The capabilities *interaction* activates, each with the name of its prompt section: the
         body's, from what it provides, then each definition through its class's
@@ -235,7 +232,6 @@ class GameController:
             loop=session.loop,
             latency=None,
             base_dir=interaction.base_dir,
-            asr_engine_factory=asr_engine_factory,
         )
         for definition in interaction.capabilities:
             try:
@@ -335,6 +331,13 @@ class GameController:
             logger.exception("the body's view failed")
             view = EmbodimentView()
         return BodyView(name=body.display_name, view=view)
+
+
+def _prepare(interaction: WicaInteractionConfig) -> None:
+    """What each activated definition needs on this thread before its body is entered (the hand
+    models' imports, for one): its class's ``prepare``."""
+    for definition in interaction.capabilities:
+        definition.type.prepare(definition.settings)
 
 
 def _read_persona(path: str | None) -> str:

@@ -161,18 +161,31 @@ class FakeBodyConfig:
     )
 
 
+def hearing_over(
+    engine_factory: Callable[[ASREngineConfig, Any], Any],
+) -> type[HearingCapability]:
+    """The `hearing` type with its recognizer built by *engine_factory*: a subclass whose
+    constructor hands it to the real one, so the real `from_definition` runs."""
+
+    class FakeHearing(HearingCapability):
+        def __init__(self, engine_config: ASREngineConfig, **kwargs: Any) -> None:
+            super().__init__(engine_config, engine_factory=engine_factory, **kwargs)
+
+    return FakeHearing
+
+
 def interaction(
     wica: WicaConfig,
     *,
     body: FakeBodyConfig,
-    hearing: bool = False,
+    hearing: type[HearingCapability] | None = None,
     persona_file: str | None = None,
 ) -> WicaInteractionConfig:
-    """A WICA Interaction config over a fake body, with `hearing` activated when asked (its engine
-    config is never read: the tests hand in a fake engine)."""
+    """A WICA Interaction config over a fake body, with `hearing` activated, of the type given
+    (its engine config is never read: the type's recognizer is a fake, `hearing_over`)."""
     definitions = (
-        (CapabilityDefinition("hearing", HearingCapability, ASREngineConfig()),)
-        if hearing
+        (CapabilityDefinition("hearing", hearing, ASREngineConfig()),)
+        if hearing is not None
         else ()
     )
     return WicaInteractionConfig(
@@ -189,7 +202,7 @@ def game_config(
     *,
     body: FakeEmbodiment | None = None,
     robot: bool = True,
-    hearing: bool = False,
+    hearing: type[HearingCapability] | None = None,
     persona_file: str | None = None,
     game: GameConfig | None = None,
 ) -> PictionagentConfig:
