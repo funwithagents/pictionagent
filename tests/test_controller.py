@@ -36,6 +36,7 @@ from tests.fakes import (
     FakeEmbodiment,
     FakeInput,
     game_config,
+    hearing_over,
 )
 from tests.host import Host, install
 from tests.support import SQUARE, fixed_generate, wait_for
@@ -95,12 +96,15 @@ class Session:
                 wica or wica_config(),
                 body=body,
                 robot=robot,
-                hearing=engine is not None or asr_error is not None,
+                hearing=(
+                    hearing_over(engine_factory)
+                    if engine is not None or asr_error is not None
+                    else None
+                ),
                 persona_file=persona_file,
                 game=game,
             ),
             body_factory=body_factory,
-            asr_engine_factory=engine_factory,
             generate=fixed_generate,
         )
         self.host.world = self.controller.world
