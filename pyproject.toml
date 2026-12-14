@@ -25,7 +25,6 @@ dependencies = [
 [project.optional-dependencies]
 # One extra per body, per optional feature, per provider, so a deployment installs only what its
 # config uses; each mirrors WICA Interaction's extra of the same role (specs/project.md).
-voice = ["wica-interaction[computer]"]
 audio-processing = ["wica-interaction[audio-processing]"]
 reachy = ["wica-interaction[reachy]"]
 reachy-sim = ["wica-interaction[reachy-sim]"]
@@ -68,7 +67,7 @@ dev = [
     # providers of the examples (Hugging Face) and of the end-to-end tier (Anthropic), their
     # recognisers (mlx-audio, Apple silicon only: elsewhere its extra installs nothing; Deepgram)
     # and the voice.
-    "pictionagent[voice,audio-processing,reachy,reachy-sim]",
+    "pictionagent[audio-processing,reachy,reachy-sim]",
     "pictionagent[wica-anthropic,wica-huggingface-hub,asr-deepgram,asr-mlx-audio,asr-silero,tts-phonon]",
 ]
 

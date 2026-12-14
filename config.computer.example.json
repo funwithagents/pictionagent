@@ -28,6 +28,7 @@
     "activated": {
       "embodiment": {
         "name": "computer",
+        "devices": [],
         "capabilities": []
       },
       "capabilities": []

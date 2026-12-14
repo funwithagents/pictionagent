@@ -79,7 +79,7 @@ class Session:
         self.computer: FakeEmbodiment | None = None
 
         def body_factory(config: Any) -> Any:
-            if body is not None and config.capabilities == body.capability_names:
+            if body is not None and config.body.capabilities == body.capability_names:
                 return body
             self.computer = FakeEmbodiment(display_name="computer", speaks=False)
             return self.computer
@@ -119,7 +119,9 @@ class Session:
         self.controller.submit_utterance(text)
 
     def persona(self) -> str:
-        model = self.models[0]
+        # The model that was called: a robot that could not be entered left a first agent
+        # behind, built and closed before the computer's.
+        model = next((m for m in self.models if m.calls), self.models[0])
         system = model.calls[0][0] if model.calls else None
         return str(system.content) if system is not None else ""
 
@@ -398,8 +400,8 @@ def test_a_closed_speech_segment_is_what_the_player_said(
     controller.start()
     assert controller.hears_speech
     assert engine.started
-    # The computer supplies no mic: the one handed to the engine opens the device itself.
-    assert [mic.wraps_a_source for mic in session.mics] == [False]
+    # The engine reads the body's microphone through the one mic the person can mute.
+    assert len(session.mics) == 1
 
     run(session, engine.hear("let's pl", final=False))
     speech = controller.snapshot().speech
@@ -422,7 +424,6 @@ def test_a_muted_microphone_feeds_the_recogniser_silence(
     controller = session.controller
     controller.start()
     (mic,) = session.mics
-    assert mic.wraps_a_source
 
     async def hear(chunks: list[bytes]) -> list[bytes]:
         """What the recogniser reads when the body's mic produces *chunks*."""

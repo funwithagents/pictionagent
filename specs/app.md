@@ -54,7 +54,7 @@ Three templates at the repository root, one per setup — two on the computer, o
 | File | Its `wica_interaction` section | The game it gives |
 |---|---|---|
 | `config.computer.example.json` | the computer, nothing activated | The computer, typed: typed guesses, the host's lines on the page |
-| `config.computer-voice.example.json` | the computer with its `tts` and `audio_processing`, `speech` activated, and `hearing` | The computer, spoken: spoken guesses, a spoken host |
+| `config.computer-voice.example.json` | the computer with its `speaker` and `audio_processing`, a `speech` definition activated, and `hearing` | The computer, spoken: spoken guesses, a spoken host |
 | `config.reachy.example.json` | the robot, `speech`, `robot_control`, `people` and `tracking` activated, and `hearing` | The host in a Reachy Mini |
 
 A user copies one to a git-ignored `*.local.json` and adapts it. Each names `prompts/host.md` as its `persona_file`, the default character ([persona.md](persona.md)), relative to its own location.

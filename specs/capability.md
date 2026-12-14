@@ -55,7 +55,7 @@ None of the game's entries triggers the agent: what the players say reaches it t
 ```python
 @dataclass(frozen=True)
 class Setup:  # in persona.py, which it is read by
-    spoken: bool  # the host's voice is a spoken one (a body's `speech`)
+    spoken: bool  # the host's voice is a spoken one (a `speech` capability's)
     hears_speech: bool  # `hearing` is there: the players may speak
     robot: bool  # the body is a Reachy Mini
     acts: bool  # the game celebrates: a `play_emotion` is there (the robot's `robot_control`)

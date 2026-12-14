@@ -23,17 +23,16 @@ from functools import partial
 from typing import Any, Literal
 
 from wica import Command, CommandExecution, Wica, World
-from wica.config import ConfigError
 from wica.contrib.gradio import ReactionLog, TranscriptLog
-from wica_interaction.capabilities.hearing import HearingCapability
+from wica_interaction import (
+    Capability,
+    Embodiment,
+    EmbodimentView,
+    Session,
+    WicaInteractionConfig,
+)
+from wica_interaction.capabilities.hearing import HearingCapability, MutableMic
 from wica_interaction.capabilities.page import PageCapability, TextVoice
-from wica_interaction.capability import BuildContext, Capability
-from wica_interaction.computer.config import ComputerConfig
-from wica_interaction.config import WicaInteractionConfig, body_named, import_body
-from wica_interaction.embodiment import Embodiment, EmbodimentView
-from wica_interaction.mic import MutableMic
-from wica_interaction.reachy.config import ReachyConfig
-from wica_interaction.session import Session
 
 from pictionagent.board import RoundView
 from pictionagent.capability import GameCapability
@@ -51,20 +50,26 @@ from pictionagent.persona import Setup, text_voice_instructions
 
 logger = logging.getLogger(__name__)
 
-BodyConfig = ComputerConfig | ReachyConfig
 BodyKind = Literal["computer", "reachy", "none"]
-BodyFactory = Callable[[BodyConfig], Embodiment]
+# Constructs the body a WICA Interaction config describes (no I/O: the session enters it).
+BodyFactory = Callable[[WicaInteractionConfig], Embodiment]
 
 TEXT_VOICE = "text_voice"
 
 
-def build_body(config: BodyConfig) -> Embodiment:
-    """The embodiment *config* describes, constructed (no I/O: the session enters it). Its package
-    is imported only now, so a computer's config needs no robot extra."""
-    body = body_named(config.body)
-    assert body is not None  # a body config's class names a declared body
-    module = import_body(body, body.embodiment_module)
-    return getattr(module, body.embodiment_class)(config)
+def build_body(interaction: WicaInteractionConfig) -> Embodiment:
+    """The embodiment *interaction* describes, constructed through its class, which WICA
+    Interaction found by name when the config was loaded: a computer's config needs no robot
+    extra."""
+    return interaction.embodiment()
+
+
+def _kind(interaction: WicaInteractionConfig) -> BodyKind:
+    """`computer` or `reachy`: the type of the body *interaction* describes."""
+    kind = (
+        interaction.body_type.type_name if interaction.body_type is not None else None
+    )
+    return "reachy" if kind == "reachy" else "computer"
 
 
 # --- What the page reads -------------------------------------------------------------------------
@@ -113,38 +118,29 @@ class GameController:
         generate: Generate | None = None,
     ) -> None:
         self._game_config: GameConfig = config.game
-        self.session: Session | None = Session()
-        session = self.session
-        self.missing = session.missing
 
-        # 1. The body; on a robot that cannot be entered, the computer instead, without a voice,
-        # so the game stays playable by typing (specs/session.md, "Build").
+        # 1 to 3. What the config describes, built by WICA Interaction: the body entered, its
+        # capabilities and the config's built and added, the agent with the config's persona
+        # (specs/session.md, "Build"). On a robot that cannot be entered, the computer instead,
+        # without a voice, so the game stays playable by typing.
         interaction = config.wica_interaction
-        self.body: BodyKind = "none"
-        _prepare(interaction)
-        if session.enter(body_factory(interaction.body)):
-            self.body = interaction.body.body
-        elif config.fallback is not None:
+        session = Session.from_config(interaction, embodiment=body_factory(interaction))
+        if session.embodiment is None and config.fallback is not None:
+            why = list(session.missing)
+            session.close()
             interaction = config.fallback
-            _prepare(interaction)
-            if session.enter(body_factory(interaction.body)):
-                self.body = interaction.body.body
+            session = Session.from_config(
+                interaction, embodiment=body_factory(interaction)
+            )
+            session.missing[:0] = why
+        self.session: Session | None = session
+        self.missing = session.missing
+        self.body: BodyKind = (
+            _kind(interaction) if session.embodiment is not None else "none"
+        )
 
-        # 2. The capabilities the config activates, built over the entered body.
-        built = self._build_capabilities(interaction)
-
-        # 3. The agent.
-        try:
-            persona = _read_persona(interaction.persona_file)
-        except ConfigError as exc:
-            self.missing.append(f"Agent: {exc}")
-        else:
-            session.init_agent(interaction.wica, persona=persona)
-
-        # 4. Each added, in the order of the prompt (specs/persona.md, "The prompt"): the body's,
-        # the definitions, the text voice without a spoken one, the game, the page.
-        for section, capability in built:
-            session.add(capability, section=section)
+        # 4. What the game adds on top, in the order of the prompt (specs/persona.md, "The
+        # prompt"): the text voice without a spoken one, the game, the page.
         spoken = session.output is not None
         if not spoken:
             session.add(
@@ -218,44 +214,6 @@ class GameController:
         return controller
 
     # --- Build helpers ----------------------------------------------------------------------------
-
-    def _build_capabilities(
-        self, interaction: WicaInteractionConfig
-    ) -> list[tuple[str, Capability]]:
-        """The capabilities *interaction* activates, each with the name of its prompt section: the
-        body's, from what it provides, then each definition through its class's
-        ``from_definition``. Without a body, none: they are built over it."""
-        session = self.session
-        assert session is not None
-        body = session.embodiment
-        if body is None:
-            return []
-        provided = {c.name: c for c in body.capabilities()}
-        # A body capability the body did not provide degraded inside it: its line is in `missing`.
-        built: list[tuple[str, Capability]] = [
-            (f"{interaction.body.name}.{name}", provided[name])
-            for name in interaction.body.capabilities
-            if name in provided
-        ]
-        context = BuildContext(
-            embodiment=body,
-            loop=session.loop,
-            latency=None,
-            base_dir=interaction.base_dir,
-        )
-        for definition in interaction.capabilities:
-            try:
-                built.append(
-                    (
-                        definition.name,
-                        definition.type.from_definition(
-                            definition.name, definition.settings, context
-                        ),
-                    )
-                )
-            except Exception as exc:  # noqa: BLE001 - a capability degrades alone
-                self.missing.append(f"{definition.name}: {exc}")
-        return built
 
     def _real_generate(self) -> Generate:
         token = os.environ.get(self._game_config.hf_token_env)
@@ -341,24 +299,6 @@ class GameController:
             logger.exception("the body's view failed")
             view = EmbodimentView()
         return BodyView(name=body.display_name, view=view)
-
-
-def _prepare(interaction: WicaInteractionConfig) -> None:
-    """What each activated definition needs on this thread before its body is entered (the hand
-    models' imports, for one): its class's ``prepare``."""
-    for definition in interaction.capabilities:
-        definition.type.prepare(definition.settings)
-
-
-def _read_persona(path: str | None) -> str:
-    """The persona file's text, ``""`` without one; an unreadable file is a ``ConfigError``."""
-    if path is None:
-        return ""
-    try:
-        with open(path, encoding="utf-8") as file:
-            return file.read()
-    except OSError as exc:
-        raise ConfigError(f"could not read persona file {path}: {exc}") from exc
 
 
 # Where WICA records each Command call: one World entry per call, its state `running` until done.

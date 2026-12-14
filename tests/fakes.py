@@ -1,6 +1,6 @@
-"""Stand-ins for what the fast tier must not touch: a body (WICA Interaction's ``Embodiment``,
-matched structurally, providing its capabilities as WICA Interaction ``Capability`` objects) with no
-robot, speaker or microphone behind it, and a config naming it."""
+"""Stand-ins for what the fast tier must not touch: a body (a WICA Interaction ``Embodiment``,
+providing its capabilities as ``Capability`` objects and a fake microphone device) with no robot,
+speaker or microphone behind it, and a config naming it."""
 
 from __future__ import annotations
 
@@ -13,11 +13,19 @@ from asr_engine.audio import AudioFormat, AudioSource
 from asr_engine.config import ASREngineConfig
 from wica import Command, OutputStream
 from wica.config import WicaConfig
+from wica_interaction import (
+    Capability,
+    Device,
+    Embodiment,
+    EmbodimentView,
+    InputEntry,
+    MicrophoneDevice,
+    WicaInteractionConfig,
+)
 from wica_interaction.capabilities.hearing import HearingCapability
-from wica_interaction.capability import Capability, Deliver, InputEntry
-from wica_interaction.config import CapabilityDefinition, WicaInteractionConfig
-from wica_interaction.embodiment import EMPTY_UTTERANCE, Embodiment, EmbodimentView
-from wica_interaction.gesture_input import CameraFeed
+from wica_interaction.capability import Deliver
+from wica_interaction.config import CapabilityDefinition
+from wica_interaction.voice import EMPTY_UTTERANCE
 
 from pictionagent.config import GameConfig, PictionagentConfig
 
@@ -49,11 +57,32 @@ class FakeInput:
         self.stopped = True
 
 
-class FakeEmbodiment:
+class FakeMicrophoneDevice(MicrophoneDevice):
+    """A microphone device over a source a test feeds; ``None`` gives one that is never fed."""
+
+    def __init__(self, source: AudioSource | None = None) -> None:
+        self._source = source if source is not None else _SilentSource()
+
+    def source(self, preferred: AudioFormat) -> AudioSource:
+        return self._source
+
+
+class _SilentSource:
+    """An audio source nothing ever comes out of."""
+
+    def start(self) -> asyncio.Queue[bytes]:
+        return asyncio.Queue()
+
+    def stop(self) -> None:
+        pass
+
+
+class FakeEmbodiment(Embodiment):
     """A body with every member settable, recording what it was asked to say and when it was
-    entered and exited. It provides, as WICA Interaction capabilities: `speech` (its `say`) when
-    it *speaks*, `robot_control` with its *commands*, and `people` with its first *input*.
-    ``enter`` raises ``enter_error`` when one is given."""
+    entered and exited. Its `microphone` slot holds a fake device over *mic*. It provides, as
+    WICA Interaction capabilities: `speech` (its `say`) when it *speaks*, `robot_control` with its
+    *commands*, and `people` with its first *input*. ``enter`` raises ``enter_error`` when one is
+    given."""
 
     def __init__(
         self,
@@ -66,16 +95,15 @@ class FakeEmbodiment:
         speaks: bool = True,
         enter_error: Exception | None = None,
     ) -> None:
-        self.display_name = display_name
-        self.missing: list[str] = []
+        super().__init__(display_name)
         self._missing_on_enter = list(missing)
         self._commands = tuple(commands)
         self._inputs = tuple(inputs)
-        self._mic = mic
         self._speaks = speaks
         self._enter_error = enter_error
         self.said: list[str] = []
         self.events: list[str] = []
+        self.add_device("microphone", FakeMicrophoneDevice(mic))
 
     @property
     def capability_names(self) -> tuple[str, ...]:
@@ -89,13 +117,13 @@ class FakeEmbodiment:
             names.append("people")
         return tuple(names)
 
-    async def enter(self) -> None:
+    async def connect(self) -> None:
         self.events.append("enter")
         if self._enter_error is not None:
             raise self._enter_error
         self.missing.extend(self._missing_on_enter)
 
-    async def exit(self) -> None:
+    async def disconnect(self) -> None:
         self.events.append("exit")
 
     def capabilities(self) -> Sequence[Capability]:
@@ -125,24 +153,28 @@ class FakeEmbodiment:
         self.said.append(words)
         return "OK"
 
-    @property
-    def mic(self) -> AudioSource | None:
-        return self._mic
-
-    @property
-    def mic_error(self) -> str | None:
-        return None
-
-    def camera(self, *, fps: float) -> CameraFeed:
-        raise NotImplementedError("the fake body has no camera")
-
     def view(self) -> EmbodimentView:
         return EmbodimentView(status="fake body status")
 
 
-def _conforms(body: FakeEmbodiment) -> Embodiment:
-    """Type-checked by pyright: the fake must keep matching the protocol the controller uses."""
-    return body
+def body_type(kind: str) -> type[Embodiment]:
+    """A body class of the type name *kind* (`computer`, `reachy`), which is all the controller
+    reads of it: the tests hand the bodies in, so it is never constructed through a config."""
+
+    class Typed(FakeEmbodiment):
+        type_name = kind
+
+        @classmethod
+        def parse(
+            cls, name: str, config: Any, *, devices: Any, capabilities: Any, path: str
+        ) -> Any:
+            return config
+
+        @classmethod
+        def from_config(cls, config: Any) -> Typed:
+            return cls(display_name=kind)
+
+    return Typed
 
 
 # --- A config naming the fakes --------------------------------------------------------------------
@@ -151,13 +183,13 @@ def _conforms(body: FakeEmbodiment) -> Embodiment:
 @dataclass(frozen=True)
 class FakeBodyConfig:
     """A stand-in for a body's config: its name, its kind, the capabilities of its catalogue the
-    config activates, and the microphone `hearing` reads."""
+    config activates, and the slots it fills."""
 
     name: str
     body: str
     capabilities: tuple[str, ...] = ()
-    audio_source: Mapping[str, Any] = field(
-        default_factory=lambda: {"type": "input-device", "device": None}
+    slots: Mapping[str, type[Device]] = field(
+        default_factory=lambda: {"microphone": MicrophoneDevice}
     )
 
 
@@ -190,10 +222,11 @@ def interaction(
     )
     return WicaInteractionConfig(
         wica=wica,
-        body=body,  # type: ignore[arg-type] - a stand-in for a body's config
+        body=body,
         capabilities=definitions,
         base_dir=".",
         persona_file=persona_file,
+        body_type=body_type(body.body),
     )
 
 

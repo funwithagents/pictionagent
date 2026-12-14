@@ -86,7 +86,7 @@ class PictionagentConfig:
 
 ### The fallback
 
-A robot that cannot be entered (not plugged in, its daemon down) should not leave the players with nothing: the session then plays on the computer, without a voice, so the game stays playable by typing ([session.md](session.md), "Build"). The fallback is loaded with the file, from the same `wica_interaction` section with two changes: `embodiments` becomes `{"computer": {"type": "computer"}}`, and `activated.embodiment` becomes the computer with no capability of its catalogue. `activated.capabilities` is kept, so `hearing` is parsed again against the computer's microphone, the default input device. Loading it with the file means a robot's file that the fallback could not serve fails at load, not in the middle of a failed start.
+A robot that cannot be entered (not plugged in, its daemon down) should not leave the players with nothing: the session then plays on the computer, without a voice, so the game stays playable by typing ([session.md](session.md), "Build"). The fallback is loaded with the file, from the same `wica_interaction` section with two changes: `embodiments` becomes `{"computer": {"type": "computer"}}`, and `activated.embodiment` becomes the computer with its three devices (`microphone`, `speaker`, `camera`) and no capability of its catalogue. `activated.capabilities` is kept, so `hearing` is parsed again against the computer's microphone, the default input device. Loading it with the file means a robot's file that the fallback could not serve fails at load, not in the middle of a failed start.
 
 ### Secrets
 
