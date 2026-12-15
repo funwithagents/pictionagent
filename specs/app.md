@@ -1,11 +1,11 @@
 ---
 code:
-  - src/pictionagent/app.py
+  - src/pictionagent/app/main.py
   - config.computer.example.json
   - config.computer-voice.example.json
   - config.reachy.example.json
 tests:
-  - tests/test_app.py
+  - tests/app/test_main.py
 ---
 
 # App
@@ -14,7 +14,7 @@ tests:
 
 ## Purpose
 
-The app as it is launched: the `pictionagent` command, the order in which it stands everything up, and the example configs it ships. Implemented in `app.py`, which ties together the config ([configuration.md](configuration.md)), the controller ([session.md](session.md)) and the page ([page.md](page.md)).
+The app as it is launched: the `pictionagent` command, the order in which it stands everything up, and the example configs it ships. Implemented in `app/main.py`, which ties together the config ([configuration.md](configuration.md)), the controller ([session.md](session.md)) and the page ([page.md](page.md)).
 
 There is one app and one command. What the host can do in a run comes from the config file, not from which command was typed.
 

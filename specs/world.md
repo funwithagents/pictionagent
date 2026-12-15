@@ -1,8 +1,8 @@
 ---
 code:
-  - src/pictionagent/world.py
+  - src/pictionagent/capabilities/game/world.py
 tests:
-  - tests/test_world.py
+  - tests/capabilities/game/test_world.py
 ---
 
 # World

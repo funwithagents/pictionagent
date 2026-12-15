@@ -24,11 +24,11 @@ from support import (
 )
 from wica.testing import TestRun
 
-from pictionagent import world as w
-from pictionagent.controller import GameController
-from pictionagent.conversation import HIDDEN
-from pictionagent.drawer import segments_of
-from pictionagent.world import DrawingStatus, RoundOutcome
+from pictionagent.app.controller import GameController
+from pictionagent.app.conversation import HIDDEN
+from pictionagent.capabilities.game import world as w
+from pictionagent.capabilities.game.drawer import segments_of
+from pictionagent.capabilities.game.world import DrawingStatus, RoundOutcome
 
 # How long a host gets to react to one line, and a whole round's bound.
 REACT_S = 60.0
@@ -231,8 +231,10 @@ def _resolved(e2e: E2E, within: float) -> bool:
     )
 
 
-def guessed(e2e: E2E) -> None:
-    """Ask to play; once the drawing runs, say the secret: the drawing stops, the round is guessed."""
+def guessed(e2e: E2E, *, celebrates: bool = False) -> None:
+    """Ask to play; once the drawing runs, say the secret: the drawing stops, the round is guessed.
+    With *celebrates* (the robot), the host calls `celebrate` on the right guess, before it ends
+    the round (specs/celebrate.md, "Its section")."""
     assert not e2e.controller.missing, e2e.controller.missing
     item = open_round(e2e)
     wait_until(lambda: len(e2e.controller.snapshot().round.segments) >= 1, REACT_S)
@@ -249,7 +251,10 @@ def guessed(e2e: E2E) -> None:
 
     _ended(e2e, RoundOutcome.GUESSED, item)
     assert len(e2e.controller.snapshot().round.segments) < len(FIXED_POINTS)
-    _walked(e2e, ["draw_item", "end_round"])
+    if celebrates:
+        _walked(e2e, ["draw_item", "celebrate", "end_round"])
+    else:
+        _walked(e2e, ["draw_item", "end_round"])
 
 
 def revealed(e2e: E2E) -> None:

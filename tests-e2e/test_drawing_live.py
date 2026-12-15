@@ -8,8 +8,8 @@ import asyncio
 from PIL import Image
 from support import require_env
 
-from pictionagent.drawer import Drawer, Segment
-from pictionagent.drawing_generator import generate_points
+from pictionagent.capabilities.game.drawer import Drawer, Segment
+from pictionagent.capabilities.game.drawing_generator import generate_points
 
 TOKEN_ENV = "PICTIONAGENT_HF_TOKEN"
 

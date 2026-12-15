@@ -1,8 +1,10 @@
 ---
 code:
-  - src/pictionagent/config.py
+  - src/pictionagent/capabilities/game/config.py
+  - src/pictionagent/app/config.py
 tests:
-  - tests/test_config.py
+  - tests/capabilities/game/test_config.py
+  - tests/app/test_config.py
 ---
 
 # Configuration
@@ -11,7 +13,7 @@ tests:
 
 ## Purpose
 
-The one JSON file a session is built from: the game's own section, and a WICA Interaction config, whole, for the agent, the body and what is activated. Implemented in `config.py`.
+The one JSON file a session is built from: the game's own section, and a WICA Interaction config, whole, for the agent, the body and what is activated. Implemented in two modules: the `game` section, `GameConfig`, is the game's (`capabilities/game/config.py`); the file and its loaders, `PictionagentConfig`, are the app's (`app/config.py`).
 
 Switching provider, voice, recogniser or body is a file edit, not a code change. Out of scope: how the file is passed to the app ([app.md](app.md)).
 
@@ -53,7 +55,7 @@ Any other top-level key is refused. The smallest valid file is the one above: th
 | `segment_delay_ms` | number, 0 or more | `250` | The pace of each drawn segment ([drawing.md](drawing.md)) |
 | `n_points` | integer, 3 to 500 | `60` | How many points a drawing is resampled to |
 | `hf_token_env` | string | `"PICTIONAGENT_HF_TOKEN"` | The environment variable holding the Hugging Face token used to generate drawings |
-| `celebration_emotions` | list of non-empty strings, at least one | `["success1", "success2", "enthusiastic1", "enthusiastic2", "proud3"]` | The emotions `celebrate` picks from on a right guess, on a body that plays emotions ([commands.md](commands.md), "The celebration") |
+| `celebration_emotions` | list of non-empty strings, at least one | `["success1", "success2", "enthusiastic1", "enthusiastic2", "proud3"]` | The emotions `celebrate` picks from on a right guess, on the robot ([celebrate.md](celebrate.md)). Not read by the game: the app hands them to `celebrate` when it builds it. They move to `celebrate`'s own settings once a config defines it |
 
 Every field has a default, so `{}` is a valid section. An unknown field is refused.
 
@@ -96,7 +98,7 @@ Without the drawing token the session runs, but `draw_item` cannot generate its 
 
 ## Testing
 
-`tests/test_config.py`:
+`tests/capabilities/game/test_config.py` and `tests/app/test_config.py`:
 
 - the three loaders build the same config from a file, its text and its parsed document;
 - a missing section, an unknown top-level key, a key written twice, a bad `game` field, each refused with a message naming it;

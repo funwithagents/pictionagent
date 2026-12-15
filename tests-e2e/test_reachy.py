@@ -14,7 +14,8 @@ pytestmark = [pytest.mark.requires("camera", "props:face")]
 
 
 def test_guessed(reachy: E2E) -> None:
-    scenarios.guessed(reachy)
+    # The robot celebrates every right guess, before it ends the round.
+    scenarios.guessed(reachy, celebrates=True)
 
 
 def test_revealed(reachy: E2E) -> None:

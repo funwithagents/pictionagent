@@ -95,7 +95,7 @@ Three scenarios, each on a freshly built controller, written once in `scenarios.
 
 | Scenario | The player | Expected |
 |---|---|---|
-| **Guessed** | Asks to play; once the drawing runs, says the secret | The drawing stops before its last segment; `round_outcome` is `guessed`; the reveal shows the item and the image |
+| **Guessed** | Asks to play; once the drawing runs, says the secret | The drawing stops before its last segment; `round_outcome` is `guessed`; the reveal shows the item and the image; on the robot, `celebrate` comes before `end_round` |
 | **Revealed** | Asks to play; says one wrong guess; then stays quiet | Every segment is drawn; the countdown runs; `round_outcome` is `revealed`; the reveal shows the item and the image |
 | **Cancelled** | Asks to play; once the drawing runs, asks to stop | `round_outcome` is `cancelled`; the reveal shows the item |
 
@@ -115,7 +115,7 @@ Three scenarios, each on a freshly built controller, written once in `scenarios.
 
 **In the spoken setups**, a scenario first asserts that the player's line reached `speech_input` and then that the host acted on it, as two separate expectations. A recognition failure then shows up as one, and an LLM failure cannot hide it.
 
-**On the robot**, the player first steps in front of it: the harness's first portrait (`face_1`), about 0.65 m from the camera. The round starts only once the robot's `person_event` reports the arrival. Whether the host greets the player, follows them with its head or plays an emotion is its own choice, and is not asserted.
+**On the robot**, the player first steps in front of it: the harness's first portrait (`face_1`), about 0.65 m from the camera. The round starts only once the robot's `person_event` reports the arrival. Whether the host greets the player, follows them with its head or plays an emotion is its own choice, and is not asserted, with one exception: on a right guess the robot calls `celebrate`, after `draw_item` and before `end_round`, since its rules say always ([celebrate.md](celebrate.md), "Its section"). Whether the emotion played in the simulator is not checked: the moves are what the host chose.
 
 ### Assertions and time limits
 

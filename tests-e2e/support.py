@@ -21,8 +21,8 @@ from PIL import Image
 from wica import World, WorldEntry
 from wica.testing import CHECKS, CheckContext, CheckSpec, Finding, TestRun, run_check
 
-from pictionagent.drawer import Point
-from pictionagent.drawing_generator import GeneratedDrawing
+from pictionagent.capabilities.game.drawer import Point
+from pictionagent.capabilities.game.drawing_generator import GeneratedDrawing
 
 FAIL_ON_MISSING = "WICA_E2E_FAIL_ON_MISSING"
 

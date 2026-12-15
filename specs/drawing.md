@@ -1,10 +1,10 @@
 ---
 code:
-  - src/pictionagent/drawer.py
-  - src/pictionagent/drawing_generator.py
+  - src/pictionagent/capabilities/game/drawer.py
+  - src/pictionagent/capabilities/game/drawing_generator.py
 tests:
-  - tests/test_drawer.py
-  - tests/test_drawing_generator.py
+  - tests/capabilities/game/test_drawer.py
+  - tests/capabilities/game/test_drawing_generator.py
   - tests-e2e/test_drawing_live.py
 ---
 

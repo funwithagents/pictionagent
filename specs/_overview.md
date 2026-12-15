@@ -51,26 +51,30 @@ The game logic — the World entries, the Commands, the drawing — is identical
  the robot's people ─▶ world ───────────────────────────▶ │
                                                          ├─ game Commands ─▶ world (round state) ─▶ game_phase (derived)
                                                          │        └─ draw_item ────▶ Drawer ─ segment events ─▶ board ─▶ page canvas
-                                                         └─ the robot's Commands (emotions, motors, gaze), celebrate
+                                                         └─ the robot's Commands (emotions, motors, gaze), and celebrate, bound to it
 ```
 
 Two things wake the agent in a round: what a player says or types, and the completion of one of its own Commands (the drawing finishing, the grace clock expiring). The phase of the round is never set by the agent: it is derived from the state its Commands write ([world.md](world.md)).
 
 ## The modules
 
-One flat package, `src/pictionagent/`, one module per concept:
+`src/pictionagent/`, in two areas: the capabilities, which import nothing of the app, and the app that assembles them ([project.md](project.md), "Layout").
 
 | Module | Role | Spec |
 |---|---|---|
-| `world.py` | The game's World entries, the `game_phase` derivation | [world.md](world.md) |
-| `commands.py` | Every game Command, with its World effect and the round-safety guards | [commands.md](commands.md) |
-| `drawer.py`, `drawing_generator.py` | The World-free drawing engine: points, playback, graceful stop; concept → points | [drawing.md](drawing.md) |
-| `capability.py` | `GameCapability`: the game as a WICA Interaction capability, and its producer | [capability.md](capability.md) |
-| `persona.py`, `persona/*.md` | The game's section of the prompt, from packaged fragments; the text voice's | [persona.md](persona.md), [game.md](game.md) |
-| `config.py` | The config file's loaders; the `game` section; the robot's fallback | [configuration.md](configuration.md) |
-| `controller.py` | The `GameController`: builds, starts and closes one session, and is the one object the page talks to | [session.md](session.md) |
-| `board.py`, `conversation.py`, `page.py` | The round as the page shows it; how the game reads in the conversation, the secret redacted; the render functions and the Gradio page | [page.md](page.md) |
-| `app.py` | The `pictionagent --config` command and its lifecycle | [app.md](app.md) |
+| `capabilities/game/world.py` | The game's World entries, the `game_phase` derivation | [world.md](world.md) |
+| `capabilities/game/commands.py` | Every game Command, with its World effect and the round-safety guards | [commands.md](commands.md) |
+| `capabilities/game/drawer.py`, `drawing_generator.py` | The World-free drawing engine: points, playback, graceful stop; concept → points | [drawing.md](drawing.md) |
+| `capabilities/game/board.py` | The round as the page shows it | [page.md](page.md) |
+| `capabilities/game/capability.py` | `GameCapability`: the game as a WICA Interaction capability, and its producer | [capability.md](capability.md) |
+| `capabilities/game/instructions.py`, `instructions/*.md` | The game's section of the prompt, from packaged fragments | [persona.md](persona.md), [game.md](game.md) |
+| `capabilities/game/config.py` | The `game` section | [configuration.md](configuration.md) |
+| `capabilities/celebrate/capability.py`, `celebrate.md` | `celebrate`, bound to the robot: a happy emotion on a right guess, and the robot's emotions in the game | [celebrate.md](celebrate.md) |
+| `app/config.py` | The config file's loaders; the robot's fallback | [configuration.md](configuration.md) |
+| `app/controller.py` | The `GameController`: builds, starts and closes one session, and is the one object the page talks to | [session.md](session.md) |
+| `app/text_voice.py`, `speaking_text.md` | The text voice and its section | [persona.md](persona.md) |
+| `app/conversation.py`, `app/page.py` | How the game reads in the conversation, the secret redacted; the render functions and the Gradio page | [page.md](page.md) |
+| `app/main.py` | The `pictionagent --config` command and its lifecycle | [app.md](app.md) |
 
 Plus the cross-cutting [project.md](project.md) (tooling, dependencies, extras) and [testing.md](testing.md).
 

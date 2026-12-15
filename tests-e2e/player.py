@@ -9,8 +9,8 @@ import sys
 from pathlib import Path
 from typing import Protocol
 
-from pictionagent import world as w
-from pictionagent.controller import GameController
+from pictionagent.app.controller import GameController
+from pictionagent.capabilities.game import world as w
 
 ROOM = Path(__file__).resolve().parent / "room.py"
 # The player's voice, not the host's (`Micah`), so a recording tells them apart.

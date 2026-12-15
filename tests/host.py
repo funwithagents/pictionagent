@@ -18,8 +18,8 @@ from wica.fake_model import FakeChatModel
 from wica_interaction.capabilities.hearing import SPEECH_INPUT
 from wica_interaction.capabilities.page import TYPED_INPUT
 
-from pictionagent import world as w
-from pictionagent.world import DrawingStatus, GraceStatus
+from pictionagent.capabilities.game import world as w
+from pictionagent.capabilities.game.world import DrawingStatus, GraceStatus
 
 # Commands that run while the round goes on; any other one running means "wait for it".
 _LONG_RUNNING = {"draw_item", "start_grace_period", "say"}
