@@ -1,17 +1,17 @@
 ---
 code:
-  - src/pictionagent/board.py
-  - src/pictionagent/conversation.py
-  - src/pictionagent/page.py
+  - src/pictionagent/capabilities/game/board.py
+  - src/pictionagent/app/conversation.py
+  - src/pictionagent/app/page.py
 tests:
-  - tests/test_board.py
-  - tests/test_conversation.py
-  - tests/test_page.py
+  - tests/capabilities/game/test_board.py
+  - tests/app/test_conversation.py
+  - tests/app/test_page.py
 ---
 
 # Page
 
-**Status:** Implemented
+**Status:** Updated
 
 ## Purpose
 
@@ -25,7 +25,7 @@ The page is built in three layers, and only the last one knows Gradio:
 
 So what the page shows is tested by driving the controller over fakes and calling the render functions on plain values, with no browser.
 
-`board.py` is the part of the controller that follows the drawing and the round. `conversation.py` says how the game's entries and Commands read in the conversation, including the redaction of the secret.
+`board.py` is the part of the game that follows the drawing and the round, in its package (`capabilities/game/`); the page reads it through the game's `board`. `page.py` and `conversation.py` are the app's (`app/`). `conversation.py` says how the game's entries and Commands read in the conversation, including the redaction of the secret.
 
 ## Decided
 

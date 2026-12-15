@@ -1,19 +1,19 @@
 ---
 code:
-  - src/pictionagent/persona/game_rules.md
+  - src/pictionagent/capabilities/game/instructions/game_rules.md
 tests:
-  - tests/test_persona.py
+  - tests/capabilities/game/test_instructions.py
 ---
 
 # Game
 
-**Status:** Implemented
+**Status:** Updated
 
 ## Purpose
 
 The game itself: what a round is, how it is won or lost, and what the host is taught so it can run one. This spec is the "what". The machinery lives elsewhere and is referenced by name: the World entries and the phase derivation in [world.md](world.md), the Commands in [commands.md](commands.md), the drawing in [drawing.md](drawing.md).
 
-In a WICA app the game engine is the agent plus what its prompt teaches it. So this spec owns the **game-rules fragment** of the persona, `persona/game_rules.md`: the text that turns the design below into behaviour. How that fragment is combined with the host's character and the capability fragments is [persona.md](persona.md).
+In a WICA app the game engine is the agent plus what its prompt teaches it. So this spec owns the **game-rules fragment** of the persona, `capabilities/game/instructions/game_rules.md`: the text that turns the design below into behaviour. How that fragment is combined with the host's character and the capability fragments is [persona.md](persona.md).
 
 ## Decided
 
@@ -81,7 +81,7 @@ A round opens in two steps after the players' choice:
 
 ### The game does not order the host's body
 
-How a body reacts to a right guess, and whether that comes before or after the host's words, is that body's rule, in the game's fragment for it ([persona.md](persona.md)): the robot celebrates first, in silence, and speaks in the turn its emotion's completion gives. The game's rules and Commands say only what the round needs (stop, say so, end) and nothing about that order, so on a body with no reaction the host answers a right guess in one go.
+How a body reacts to a right guess, and whether that comes before or after the host's words, is the rule of the capability that reacts, in its own section: on the robot, `celebrate`'s ([celebrate.md](celebrate.md)), which celebrates first, in silence, and speaks in the turn its emotion's completion gives. The game's rules and Commands say only what the round needs (stop, say so, end) and nothing about that order, so on a body with no reaction the host answers a right guess in one go.
 
 ### Resolution
 

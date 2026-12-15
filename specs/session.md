@@ -1,14 +1,14 @@
 ---
 code:
-  - src/pictionagent/controller.py
+  - src/pictionagent/app/controller.py
 tests:
-  - tests/test_controller.py
+  - tests/app/test_controller.py
   - tests/host.py
 ---
 
 # Session
 
-**Status:** Implemented
+**Status:** Updated
 
 ## Purpose
 
@@ -62,9 +62,10 @@ Steps 1 to 4 are WICA Interaction's own build of what a config describes, `Sessi
 4. **The agent**: the persona file read, then the agent built. A missing key, an unreadable persona file or a missing provider extra is a line, and the session goes on without an agent: the page opens with the banner, and nothing answers.
 5. **Adding** what the game brings, after what the config named, in the order of the prompt ([persona.md](persona.md), "The prompt"):
    1. (already added by step 3: the body's capabilities, each section named `<body>.<capability>`, then the definitions);
-   2. without a spoken voice (no capability added a voice), the **text voice**, a capability of the game's app: WICA Interaction's `TextVoice.say` as the output and `speaking_text.md` as its section ([persona.md](persona.md), "The text voice");
-   3. **the game**, `GameCapability` ([capability.md](capability.md)), with its `Setup` read from what was added: `spoken` (a `speech` capability has the voice, the body's own or one the config defines), `hears_speech` (`hearing` is there), `robot` (the entered body is the robot), `acts` (a `play_emotion` is among the added Commands), `perceives` (the robot's `people` is there). Its `celebrate` is built over that `play_emotion`, and with a spoken voice it is handed `voice_busy`, a call of the agent's output Command still `running` in the World, which the countdown waits for ([commands.md](commands.md), "The countdown starts once heard"). The drawing token is read here, from the variable the `game` section names; unset, it is a line saying no round can be played until it is;
-   4. **the page**, WICA Interaction's `PageCapability`, typed text as `typed_input`.
+   2. on the robot, when its `robot_control` was added, **`celebrate`** ([celebrate.md](celebrate.md)), over the entered body's `bridge` with the `game` section's `celebration_emotions`: added to the body with `add_capability`, so the body holds it, then to the session. Not on the computer, and not without `robot_control`, which it requires;
+   3. without a spoken voice (no capability added a voice), the **text voice**, a capability of the game's app: WICA Interaction's `TextVoice.say` as the output and `speaking_text.md` as its section ([persona.md](persona.md), "The text voice");
+   4. **the game**, `GameCapability` ([capability.md](capability.md)), with its `Setup` read from what was added: `spoken` (a `speech` capability has the voice, the body's own or one the config defines), `hears_speech` (`hearing` is there), `robot` (the entered body is the robot), `perceives` (the robot's `people` is there). It is given no Command of another capability. With a spoken voice it is handed `voice_busy`, a call of the agent's output Command still `running` in the World, which the countdown waits for ([commands.md](commands.md), "The countdown starts once heard"). The drawing token is read here, from the variable the `game` section names; unset, it is a line saying no round can be played until it is;
+   5. **the page**, WICA Interaction's `PageCapability`, typed text as `typed_input`.
 
    Without an agent the game is not built: there is no World for it.
 6. **WICA's presenters**, the transcript and the reaction log, built over the agent with the game's display hook and the capabilities' entry labels ([page.md](page.md)), after `mask_secret`, so they see the first reaction with the secret hidden; and the subtitles' `LastLines`.

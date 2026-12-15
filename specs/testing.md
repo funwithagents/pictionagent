@@ -10,7 +10,7 @@ tests:
 
 # Testing
 
-**Status:** Implemented
+**Status:** Updated
 
 ## Purpose
 
@@ -28,7 +28,7 @@ Tests split into two directories, and the split is structural — a directory bo
 - **`tests/` is the normal dev loop.** Fast, deterministic, no real network, no credentials. `pyproject.toml`'s `testpaths = ["tests"]` points the default `uv run pytest` here, so this is what runs on every change and what any contributor or CI can run with zero credentials.
 - **`tests-e2e/` is opt-in.** It calls a real external service — network, credentials, non-deterministic output — so it is deliberately *not* collected by the default run. Because `testpaths` already excludes it, no pytest marker or `--run-e2e` flag is needed: the physical separation is the whole mechanism. Run it explicitly (`uv run pytest tests-e2e`).
 
-The `tests/` tier mirrors the `src/pictionagent/` module layout (`test_<module>.py`, plus the `test_project_map.py` drift-guard); `tests-e2e/` is organized around live scenarios rather than modules.
+The `tests/` tier mirrors the `src/pictionagent/` module layout, subpackages included (`tests/capabilities/game/test_<module>.py`, `tests/capabilities/celebrate/`, `tests/app/`), plus `test_project_map.py`, the drift-guard, and `test_layout.py`, the import rules ([project.md](project.md), "Layout"); `tests-e2e/` is organized around live scenarios rather than modules.
 
 ## What a good test asserts
 
@@ -38,7 +38,7 @@ The `tests/` tier mirrors the `src/pictionagent/` module layout (`test_<module>.
 
 ## Whole rounds in the fast tier
 
-The fast tier does not stop at modules. `tests/fakes.py` holds the three stand-ins the game needs — a fake embodiment satisfying WICA Interaction's `Embodiment` protocol and providing its capabilities (a voice, a `play_emotion`, a perception) as WICA Interaction `Capability` objects, a fake speech-recognition engine reached through `hearing`'s engine factory, and a fixed drawing generator — and with WICA's fake model made into a reactive host (`tests/host.py`, deciding each step from the game's state rather than replaying a fixed script), `tests/test_controller.py` plays whole rounds (guessed, revealed, cancelled) through the controller's public verbs and asserts on its snapshot. A round is therefore covered deterministically, with no network, before the live tier plays it for real.
+The fast tier does not stop at modules. `tests/fakes.py` holds the three stand-ins the game needs — a fake body, a WICA Interaction `Embodiment` with fake devices, which as the robot holds its capabilities (a voice, `robot_control`'s `play_emotion`, a perception) and a fake `bridge` that `celebrate` plays through, a fake speech-recognition engine, and a fixed drawing generator — and with WICA's fake model made into a reactive host (`tests/host.py`, deciding each step from the game's state rather than replaying a fixed script), `tests/app/test_controller.py` plays whole rounds (guessed, revealed, cancelled) through the controller's public verbs and asserts on its snapshot. A round is therefore covered deterministically, with no network, before the live tier plays it for real.
 
 Every controller a test builds is closed, by a fixture, whatever the test did: a build starts a loop thread and may enter a body.
 

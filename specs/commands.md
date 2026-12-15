@@ -1,13 +1,13 @@
 ---
 code:
-  - src/pictionagent/commands.py
+  - src/pictionagent/capabilities/game/commands.py
 tests:
-  - tests/test_commands.py
+  - tests/capabilities/game/test_commands.py
 ---
 
 # Commands
 
-**Status:** Implemented
+**Status:** Updated
 
 ## Purpose
 
@@ -34,18 +34,13 @@ Each returns a short sentence the model reads as the result. A refusal is a retu
 
 **Replies say what comes next.** A reply that moves the round on ends with the next move and what to tell the players about it, for example `draw_item`'s on a finished drawing: "The drawing is finished and nobody has guessed yet. Now, in the same response: tell the players the drawing is done and they have 20 seconds left to guess, and call start_grace_period(20)." The model reads a Command's result right before its next step, and in play this steered it far more surely than the same rule in its system prompt: with the rule alone, two models still started the drawing and the countdown without a word. That reply names the countdown, so `build_commands` takes `grace_seconds`. What must be said when a Command is *issued* is in its description instead: `draw_item`'s asks for a few words in the same response, since nothing wakes the host before the drawing starts.
 
-The game's own catalog holds **no expressive Command**: whether the host can show an emotion depends on its body, and a body brings its own Commands. The one exception is built from the body's: `celebrate` ("The celebration", below).
+The game's own catalog holds **no expressive Command**: whether the host can show an emotion depends on its body, and a body brings its own Commands. Even the celebration of a right guess is not the game's ("The celebration", below).
 
 There is **no reveal Command**. The reveal is what the page shows once `round_outcome` is committed ([page.md](page.md)).
 
 ### The celebration
 
-`celebrate()` exists only on a body that plays emotions, that is one whose Commands include `play_emotion(name)`. It takes no argument: it plays one emotion picked among `game.celebration_emotions` ([configuration.md](configuration.md)) through the body's own `play_emotion`, and completes when the emotion has played, which wakes the host for its words.
-
-- **Why a Command of its own.** With `play_emotion` alone the host chose a happy emotion from the whole library at each right guess: one more thing to decide in the turn that must be quick, and a choice that could land on a long one (the library's dances last 17 seconds) while the players wait for the answer. The list keeps to happy emotions under 3.5 seconds.
-- **`play_emotion` stays**, for the round's other moments (the reveal when time runs out, a very near miss), where the host picks.
-- **Never the same twice in a row**, when the list gives a choice. A name the body does not play is skipped for the next one; when none plays, the reply is the body's own (motors off, say).
-- `build_celebrate(play_emotion, emotions)` in `commands.py` builds it; the game's capability adds it when the session finds a `play_emotion` among the Commands of the capabilities it holds, the robot's `robot_control` ([capability.md](capability.md), "The celebration").
+Not the game's: on the robot, `celebrate` is a capability of its own, bound to the body, playing its emotions through the robot's bridge ([celebrate.md](celebrate.md)). The game's catalog has no Command of a body, and builds none from one.
 
 ### The drawing is announced
 

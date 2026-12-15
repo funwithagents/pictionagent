@@ -3,11 +3,12 @@ code:
   - pyproject.toml
 tests:
   - tests/test_project_map.py
+  - tests/test_layout.py
 ---
 
 # Project
 
-**Status:** Implemented
+**Status:** Updated
 
 ## Purpose
 
@@ -22,14 +23,27 @@ Structure and tooling for the Pictionagent project itself: Python version, depen
 - **Testing:** `pytest`, in two physically-separated tiers — a fast, deterministic, no-network default run (`tests/`, the only tier `testpaths` collects) and an opt-in live tier (`tests-e2e/`) that calls real external services. Full strategy is specced in [testing.md](testing.md).
 - **Type checking:** `pyright` (`standard` mode), a dev dependency run via `uv run pyright`. Config lives in `[tool.pyright]` in `pyproject.toml`, targeting `src`, `tests`, and `tests-e2e`, pinned to the `.venv`.
 - **Repo shape:**
-  - `src/pictionagent/` — the package, one module per core concept.
+  - `src/pictionagent/` — the package, in two areas ("Layout", below).
   - `specs/` — pre-implementation design docs, one per concept (this folder).
   - `plans/` — implementation plans turning settled specs into buildable steps.
-  - `tests/` at repo root, mirroring the `src/pictionagent/` module structure.
+  - `tests/` at repo root, mirroring the `src/pictionagent/` module structure, subpackages included (`tests/capabilities/game/`, `tests/capabilities/celebrate/`, `tests/app/`).
   - `tests-e2e/` at repo root, for the live tier above — not collected by the default `pytest` run.
 
-- **One flat package.** `src/pictionagent/` holds one module per concept and no subpackage. The persona fragments (`persona/*.md`) ship inside it as package data. The example configs and the default host character (`prompts/host.md`) live at the repository root.
-- **One entry point:** the `pictionagent` command, `pictionagent.app:main` ([app.md](app.md)).
+- **Layout: the capabilities apart from the app.** The package mirrors WICA Interaction's: what an agent is given lives apart from the app that assembles it, so the capabilities can later be installed into any WICA Interaction app.
+
+  | Area | What it holds |
+  |---|---|
+  | `src/pictionagent/capabilities/game/` | The game, body-agnostic: `capability.py` (`GameCapability`, [capability.md](capability.md)), `world.py`, `commands.py`, `board.py`, `drawer.py`, `drawing_generator.py`, `config.py` (the `game` section, `GameConfig`), `instructions.py` and its fragments `instructions/*.md` ([persona.md](persona.md)) |
+  | `src/pictionagent/capabilities/celebrate/` | `celebrate`, bound to the robot: `capability.py` and its section `celebrate.md` ([celebrate.md](celebrate.md)) |
+  | `src/pictionagent/app/` | The app: `main.py` (the command), `config.py` (the file, `PictionagentConfig`), `controller.py`, `page.py`, `conversation.py`, `text_voice.py` and its section `speaking_text.md` |
+
+- **Import rules**, checked by `tests/test_layout.py` over each module's imports:
+  - a capability imports nothing of the app (`pictionagent.app`), nor of another capability of the package: the game and `celebrate` know nothing of each other;
+  - a capability imports nothing of WICA Interaction's app (`wica_interaction.app`) or bodies (`wica_interaction.embodiments`), nor the robot's libraries (`reachy_mini_bridge`, `reachy_mini`): both import on a base install, and what they read of a body comes through WICA Interaction's core or a protocol of their own;
+  - the app imports anything.
+- **Fragments ship as package data**, each next to the code that reads it. The example configs and the default host character (`prompts/host.md`) live at the repository root.
+- **One entry point:** the `pictionagent` command, `pictionagent.app.main:main` ([app.md](app.md)).
+- **Nothing is re-exported for the old paths.** The package has no outside user; the move is one change.
 - **Runtime dependencies.** The base install plays the smallest game (typed guesses, the host's lines on the page):
   - `wica-interaction`, for the embodiment protocol, the two embodiments and the ASR bridge; it brings WICA with its Gradio panels and `asr-engine`;
   - the drawing generator's own: `huggingface_hub`, `opencv-python-headless`, `numpy`, `pillow`.
@@ -40,6 +54,8 @@ Structure and tooling for the Pictionagent project itself: Python version, depen
 - **The Hub client.** WICA's Hugging Face provider, and the drawing generator, need `huggingface-hub` 2.5 or later: the first client the Hub router still accepts for a named provider such as Cerebras. `reachy-mini` caps the client below 2, so `[tool.uv] override-dependencies` lifts the cap, as WICA Interaction does. A dependency's overrides are not inherited, so it is declared here too; drop it once `reachy-mini` accepts the 2.x client.
 
 ## Open questions
+
+- **The capabilities as entry points.** `game` and `celebrate` defined by a config, declared under WICA Interaction's `wica_interaction.capabilities` group, so another app activates them by name: the next step. They still need WICA Interaction to hand a capability the World when it is built.
 
 - **Unused weight.** Depending on WICA Interaction installs what its own app needs and this one does not (its vision library, its tracing SDK). Harmless; it goes away if WICA Interaction is split into smaller pieces.
 - **Local co-development.** The sources point at GitHub, so a change in WICA Interaction reaches this app once it is on its `main` and `uv lock --upgrade-package` is run. Pointing at a local checkout (an editable path source) is a one-line change for a session that changes both.
