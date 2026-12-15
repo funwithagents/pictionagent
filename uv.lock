@@ -5173,7 +5173,7 @@ openai-compatible = [
 [[package]]
 name = "wica-interaction"
 version = "0.1.0"
-source = { git = "https://github.com/funwithagents/wica-interaction?rev=capability-as-package#9d9da670e611b6feae53f296ebac1261fc81ea05" }
+source = { git = "https://github.com/funwithagents/wica-interaction?rev=capability-as-package#8f40de83a756ca2a0f7c73469d1934f339933c8b" }
 dependencies = [
     { name = "asr-engine" },
     { name = "gradio" },

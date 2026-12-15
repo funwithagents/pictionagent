@@ -103,7 +103,8 @@ def test_the_text_voice_says_the_lines_are_read() -> None:
     text = text_voice_instructions()
 
     assert "The players read you on their screen" in text
-    assert "<say>" in text
+    # How the host addresses the players is WICA's primer's to teach, not the game's.
+    assert "<say>" not in text
     assert "out loud" not in text
 
 
@@ -213,7 +214,8 @@ def test_a_host_that_speaks_aloud_lets_itself_finish() -> None:
     written = game_instructions(Setup(), grace_seconds=10)
 
     assert "While your `say` is still running, say nothing new" in aloud
-    assert "end that same response with a `<next>` note" in aloud
+    assert "end that same response with a next note" in aloud
+    assert "<say>" not in aloud and "<next>" not in aloud
     assert "Cut yourself off only on purpose" in aloud
     # Written lines are delivered at once: there is nothing to wait for.
     assert "Let yourself finish" not in written
