@@ -35,8 +35,8 @@ from support import (
 )
 from wica.testing import TestRun
 
-from pictionagent.config import PictionagentConfig
-from pictionagent.controller import GameController
+from pictionagent.app.config import PictionagentConfig
+from pictionagent.app.controller import GameController
 
 CONFIGS = Path(__file__).resolve().parent / "configs"
 REACHY_OPT_IN = "PICTIONAGENT_E2E_REACHY"

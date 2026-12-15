@@ -10,10 +10,10 @@ Where things live. This is a coarse, module-level map — for the full file inve
 
 | Path | What's there |
 |---|---|
-| `src/pictionagent/` | The library itself — one module per core concept (see below) |
+| `src/pictionagent/` | The package, in two areas ([specs/project.md](specs/project.md), "Layout"): the capabilities under `capabilities/` (the game, `celebrate`), which import nothing of the app, and the app under `app/` (see below) |
 | `specs/` | Pre-implementation design docs, one per concept, each with a `**Status:**` — indexed by [specs/_index.md](specs/_index.md) |
 | `plans/` | Implementation plans turning settled specs into buildable steps — indexed by [plans/_index.md](plans/_index.md) |
-| `tests/` | Fast, deterministic, no-network tests; mirrors the `src/pictionagent/` module structure |
+| `tests/` | Fast, deterministic, no-network tests; mirrors the `src/pictionagent/` module structure, subpackages included; `test_layout.py` checks the import rules, `test_project_map.py` this map and the spec frontmatter |
 | `tests-e2e/` | Opt-in live tests that call real external services (not collected by default `pytest`) |
 | `.github/workflows/` | Continuous integration: the static gate and the fast tier on every pull request, the end-to-end tier on `main` — [specs/ci.md](specs/ci.md) |
 | `prompts/` | The default host character (`host.md`), the persona file the configs name, the one part of the prompt meant to be edited |
@@ -25,22 +25,25 @@ Where things live. This is a coarse, module-level map — for the full file inve
 
 | Module | Role | Spec |
 |---|---|---|
-| `src/pictionagent/__init__.py` | Package glue (no concept of its own) | — |
-| `src/pictionagent/config.py` | The config file's loaders (`from_dict`, `from_json`, `from_json_file`): the `game` section, a WICA Interaction config under `wica_interaction`, the robot's fallback on the computer | [configuration.md](specs/configuration.md) |
-| `src/pictionagent/app.py` | The `pictionagent --config` command | [app.md](specs/app.md) |
-| `src/pictionagent/drawer.py` | The World-free playback device: points and segments, pace then publish, graceful stop | [drawing.md](specs/drawing.md) |
-| `src/pictionagent/drawing_generator.py` | The World-free concept-to-points generator: generated image, the subject's outline, resampling | [drawing.md](specs/drawing.md) |
-| `src/pictionagent/world.py` | The game's World entries, declared as WICA Interaction `InputEntry` records, and the `game_phase` derivation | [world.md](specs/world.md) |
-| `src/pictionagent/commands.py` | Every game Command and the round-safety guards | [commands.md](specs/commands.md) |
-| `src/pictionagent/capability.py` | `GameCapability`: the game as a WICA Interaction capability — its entries, Commands, guard, instructions, the producer that seeds the World and derives the phase, the board | [capability.md](specs/capability.md) |
-| `src/pictionagent/persona.py` | The game's section of the host's prompt, assembled from the packaged fragments (`persona/*.md`) by what the session holds; the text voice's section | [persona.md](specs/persona.md), [game.md](specs/game.md), [capability.md](specs/capability.md) |
-| `src/pictionagent/controller.py` | The `GameController`: builds WICA Interaction's `Session` from the config (the body and its fallback, the capabilities, the agent, the game, the page), starts and closes it; the one object the page talks to | [session.md](specs/session.md), [page.md](specs/page.md) |
-| `src/pictionagent/board.py` | The round as the page shows it: segments, category, phase, the reveal once resolved | [page.md](specs/page.md) |
-| `src/pictionagent/conversation.py` | How the game reads in WICA's transcript, the secret masked | [page.md](specs/page.md) |
-| `src/pictionagent/page.py` | The Gradio page: pure render functions over the controller's snapshot, and the thin Blocks that mount them and WICA's panels | [page.md](specs/page.md) |
+| `src/pictionagent/__init__.py`, `src/pictionagent/*/__init__.py` | Package glue (no concept of its own) | — |
+| `src/pictionagent/capabilities/game/capability.py` | `GameCapability`: the game as a WICA Interaction capability, body-agnostic — its entries, Commands, guard, instructions, the producer that seeds the World and derives the phase, the board | [capability.md](specs/capability.md) |
+| `src/pictionagent/capabilities/game/world.py` | The game's World entries, declared as WICA Interaction `InputEntry` records, and the `game_phase` derivation | [world.md](specs/world.md) |
+| `src/pictionagent/capabilities/game/commands.py` | Every game Command and the round-safety guards | [commands.md](specs/commands.md) |
+| `src/pictionagent/capabilities/game/board.py` | The round as the page shows it: segments, category, phase, the reveal once resolved | [page.md](specs/page.md) |
+| `src/pictionagent/capabilities/game/drawer.py` | The World-free playback device: points and segments, pace then publish, graceful stop | [drawing.md](specs/drawing.md) |
+| `src/pictionagent/capabilities/game/drawing_generator.py` | The World-free concept-to-points generator: generated image, the subject's outline, resampling | [drawing.md](specs/drawing.md) |
+| `src/pictionagent/capabilities/game/config.py` | The `game` section, `GameConfig`: the game's settings, each with a default | [configuration.md](specs/configuration.md) |
+| `src/pictionagent/capabilities/game/instructions.py` | The game's section of the host's prompt, assembled from the packaged fragments (`instructions/*.md`) by the `Setup`, what else the session holds | [persona.md](specs/persona.md), [game.md](specs/game.md), [capability.md](specs/capability.md) |
+| `src/pictionagent/capabilities/celebrate/capability.py` | `CelebrateCapability`, bound to the robot: `celebrate` plays a happy emotion through the robot's bridge on a right guess; its section (`celebrate.md`), the robot's emotions in the game; requires `robot_control` | [celebrate.md](specs/celebrate.md) |
+| `src/pictionagent/app/main.py` | The `pictionagent --config` command | [app.md](specs/app.md) |
+| `src/pictionagent/app/config.py` | The config file's loaders (`from_dict`, `from_json`, `from_json_file`): the `game` section read by the game's `GameConfig`, a WICA Interaction config under `wica_interaction`, the robot's fallback on the computer | [configuration.md](specs/configuration.md) |
+| `src/pictionagent/app/controller.py` | The `GameController`: builds WICA Interaction's `Session` from the config (the body and its fallback, the capabilities, the agent), then adds `celebrate` on the robot, the text voice, the game and the page; starts and closes it; the one object the page talks to | [session.md](specs/session.md), [page.md](specs/page.md) |
+| `src/pictionagent/app/text_voice.py` | The text voice: the host's lines read on the page when nothing speaks, and its section (`speaking_text.md`) | [persona.md](specs/persona.md) |
+| `src/pictionagent/app/conversation.py` | How the game reads in WICA's transcript, the secret masked | [page.md](specs/page.md) |
+| `src/pictionagent/app/page.py` | The Gradio page: pure render functions over the controller's snapshot, and the thin Blocks that mount them and WICA's panels | [page.md](specs/page.md) |
 | _(add your modules here as you build them)_ | | |
 
-**Keep this map current:** when you add, rename, or remove a top-level `src/pictionagent/` module or a root directory, update the map in the same change — same discipline as keeping spec/plan statuses honest (below). A test (`tests/test_project_map.py`) enforces that every `src/pictionagent/*.py` module appears here and vice-versa — and that the spec frontmatter (see below) stays honest too.
+**Keep this map current:** when you add, rename, or remove a `src/pictionagent/` module (in any subpackage) or a root directory, update the map in the same change — same discipline as keeping spec/plan statuses honest (below). A test (`tests/test_project_map.py`) enforces that every module of `src/pictionagent/`, subpackages included, appears here and vice-versa — and that the spec frontmatter (see below) stays honest too.
 
 ## Keeping statuses current
 

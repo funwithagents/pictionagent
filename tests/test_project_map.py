@@ -6,11 +6,14 @@ _AGENTS_MD = _REPO_ROOT / "AGENTS.md"
 _PKG = _REPO_ROOT / "src" / "pictionagent"
 _SPECS_DIR = _REPO_ROOT / "specs"
 
-# Matches link targets like `src/pictionagent/foo.py` anywhere in AGENTS.md.
-_MODULE_LINK = re.compile(r"src/pictionagent/([A-Za-z_][A-Za-z0-9_]*\.py)")
+# Matches module paths like `src/pictionagent/app/page.py` anywhere in AGENTS.md: the path under
+# the package, subpackages included.
+_MODULE_LINK = re.compile(
+    r"src/pictionagent/((?:[A-Za-z_][A-Za-z0-9_]*/)*[A-Za-z_][A-Za-z0-9_]*\.py)"
+)
 
 # Package glue that isn't a spec'd concept, so it needs no owning spec.
-_NON_CONCEPT_MODULES = {"__init__.py"}
+_NON_CONCEPT_MODULES = {"__init__.py"}  # in any package of the tree
 
 
 def _mapped_modules() -> set[str]:
@@ -19,16 +22,18 @@ def _mapped_modules() -> set[str]:
 
 
 def _actual_modules() -> set[str]:
-    return {path.name for path in _PKG.glob("*.py")}
+    """Every module of the package, subpackages included, by its path under the package."""
+    return {path.relative_to(_PKG).as_posix() for path in _PKG.rglob("*.py")}
 
 
 def _concept_modules() -> set[str]:
-    return _actual_modules() - _NON_CONCEPT_MODULES
+    return {m for m in _actual_modules() if Path(m).name not in _NON_CONCEPT_MODULES}
 
 
 def test_agents_md_maps_exactly_the_package_modules():
-    mapped = _mapped_modules()
-    actual = _actual_modules()
+    # Package glue is not a concept: a map may name it, and need not.
+    mapped = {m for m in _mapped_modules() if Path(m).name not in _NON_CONCEPT_MODULES}
+    actual = _concept_modules()
 
     missing_from_map = actual - mapped
     stale_in_map = mapped - actual
@@ -147,7 +152,7 @@ def test_every_concept_module_is_governed_by_a_spec():
     for spec in _spec_files():
         for rel in _parse_frontmatter(spec).get("code", []):
             if rel.startswith("src/pictionagent/"):
-                governed.add(Path(rel).name)
+                governed.add(rel.removeprefix("src/pictionagent/"))
 
     ungoverned = _concept_modules() - governed
     assert not ungoverned, (

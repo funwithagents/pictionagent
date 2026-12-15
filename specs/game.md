@@ -7,7 +7,7 @@ tests:
 
 # Game
 
-**Status:** Updated
+**Status:** Implemented
 
 ## Purpose
 

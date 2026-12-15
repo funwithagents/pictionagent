@@ -24,11 +24,11 @@ from support import (
 )
 from wica.testing import TestRun
 
-from pictionagent import world as w
-from pictionagent.controller import GameController
-from pictionagent.conversation import HIDDEN
-from pictionagent.drawer import segments_of
-from pictionagent.world import DrawingStatus, RoundOutcome
+from pictionagent.app.controller import GameController
+from pictionagent.app.conversation import HIDDEN
+from pictionagent.capabilities.game import world as w
+from pictionagent.capabilities.game.drawer import segments_of
+from pictionagent.capabilities.game.world import DrawingStatus, RoundOutcome
 
 # How long a host gets to react to one line, and a whole round's bound.
 REACT_S = 60.0

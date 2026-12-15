@@ -27,7 +27,8 @@ from wica_interaction.capability import Deliver
 from wica_interaction.config import CapabilityDefinition
 from wica_interaction.voice import EMPTY_UTTERANCE
 
-from pictionagent.config import GameConfig, PictionagentConfig
+from pictionagent.app.config import PictionagentConfig
+from pictionagent.capabilities.game.config import GameConfig
 
 # The section a fake body's voice adds to the prompt.
 FAKE_SPEECH_SECTION = (
@@ -77,11 +78,21 @@ class _SilentSource:
         pass
 
 
+class FakeBridge:
+    """The robot's bridge, as `celebrate` plays through it: every emotion plays."""
+
+    def __init__(self) -> None:
+        self.played: list[str] = []
+
+    async def play_emotion(self, name: str) -> None:
+        self.played.append(name)
+
+
 class FakeEmbodiment(Embodiment):
     """A body with every member settable, recording what it was asked to say and when it was
     entered and exited. Its `microphone` slot holds a fake device over *mic*. It provides, as
     WICA Interaction capabilities: `speech` (its `say`) when it *speaks*, `robot_control` with its
-    *commands*, and `people` with its first *input*. ``enter`` raises ``enter_error`` when one is
+    *commands*, and `people` with its first *input*; its `bridge` is what `celebrate` plays through. ``enter`` raises ``enter_error`` when one is
     given."""
 
     def __init__(
@@ -104,6 +115,8 @@ class FakeEmbodiment(Embodiment):
         self.said: list[str] = []
         self.events: list[str] = []
         self.add_device("microphone", FakeMicrophoneDevice(mic))
+        # The robot's public surface `celebrate` plays through.
+        self.bridge = FakeBridge()
 
     @property
     def capability_names(self) -> tuple[str, ...]:
@@ -128,6 +141,8 @@ class FakeEmbodiment(Embodiment):
 
     def capabilities(self) -> Sequence[Capability]:
         provided: list[Capability] = []
+        # What was added to it, `celebrate` among them, after its own (as the base class orders).
+        added = list(super().capabilities())
         if self._speaks:
             provided.append(
                 Capability(
@@ -143,7 +158,7 @@ class FakeEmbodiment(Embodiment):
                     "people", "See people", entries=people.entries, producer=people
                 )
             )
-        return provided
+        return provided + added
 
     async def say(self, text: OutputStream) -> str:
         """Your voice: spoken aloud to the players."""

@@ -8,7 +8,7 @@ tests:
 
 # The game as a capability
 
-**Status:** Updated
+**Status:** Implemented
 
 ## Purpose
 

@@ -11,8 +11,8 @@ from typing import Any
 
 from PIL import Image
 
-from pictionagent.drawer import Point
-from pictionagent.drawing_generator import GeneratedDrawing
+from pictionagent.capabilities.game.drawer import Point
+from pictionagent.capabilities.game.drawing_generator import GeneratedDrawing
 
 # The fixed drawing the fast tests generate: a square, and a tiny stand-in for its source image.
 SQUARE = [Point(0, 0), Point(10, 0), Point(10, 10), Point(0, 10)]

@@ -8,7 +8,7 @@ tests:
 
 # Session
 
-**Status:** Updated
+**Status:** Implemented
 
 ## Purpose
 

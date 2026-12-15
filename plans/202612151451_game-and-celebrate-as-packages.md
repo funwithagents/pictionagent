@@ -1,6 +1,6 @@
 # The game and the celebration as packages of their own
 
-**Status:** Todo
+**Status:** Done
 
 Implements `specs/celebrate.md` (new), the "Layout" of `specs/project.md`, and the specs updated with them (`capability.md`, `commands.md`, `persona.md`, `session.md`, `game.md`, `configuration.md`, `world.md`, `drawing.md`, `page.md`, `app.md`, `testing.md`). The package splits into the capabilities and the app: `capabilities/game/`, body-agnostic, and `capabilities/celebrate/`, a capability bound to the robot that plays its emotions through the bridge, neither importing the app nor each other; the app in `app/` still builds both in code. The game loses `play_emotion` and `Setup.acts`. Not in this plan: the game or `celebrate` defined by a config and found by entry point, the World handed at build, the page's panels (the next steps of moving the game out of its app).
 

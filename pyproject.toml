@@ -52,7 +52,7 @@ tts-phonon = ["tts-engine[phonon]"]
 tts-kokoro = ["tts-engine[kokoro]"]
 
 [project.scripts]
-pictionagent = "pictionagent.app:main"
+pictionagent = "pictionagent.app.main:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]

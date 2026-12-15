@@ -19,8 +19,8 @@ from collections.abc import Iterator
 import pytest
 from wica import World
 
-from pictionagent.capability import GameProducer
-from pictionagent.world import game_entries
+from pictionagent.capabilities.game.capability import GameProducer
+from pictionagent.capabilities.game.world import game_entries
 
 CATEGORIES = ("Animals", "Monuments", "Vehicles")
 

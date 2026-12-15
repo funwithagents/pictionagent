@@ -8,7 +8,7 @@ tests:
 
 # The celebration
 
-**Status:** Stable
+**Status:** Implemented
 
 ## Purpose
 
