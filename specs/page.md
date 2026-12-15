@@ -71,7 +71,6 @@ The two tabs show the same snapshot: a surface the two share (the round line, th
 class GameView:
     running: bool
     missing: tuple[str, ...]
-    capabilities: Capabilities
     round: RoundView
     speech: SpeechView | None  # None when the session does not hear speech
     lines: LinesView  # the last line each side said
@@ -80,10 +79,10 @@ class GameView:
 | Part | Fields | From |
 |---|---|---|
 | `RoundView` | `segments`, `category`, `phase`, `outcome`, `reveal`, `version`, `grace_left` | The board (below) |
-| `SpeechView` | `running`, `mic_error`, `partial_text`, `muted` | The ASR bridge's status; the session's mute ([session.md](session.md)) |
+| `SpeechView` | `running`, `mic_error`, `partial_text`, `muted` | `hearing`'s ASR bridge and its mic ([session.md](session.md)) |
 | `LinesView` | `player`, `host` | `LastLines` (below, "The conversation"); empty strings before either side has said anything |
 
-`GameController.body_view()` is separate: it returns the body's camera frame and status line, or `None` without a body. A frame is large and is read on its own timer, so that encoding it never delays the rest.
+Which panels are drawn is read from the controller when the page is built: `hears_speech` and `body` ([session.md](session.md), "The controller"). `GameController.body_view()` is separate: it returns the body's camera frame and status line, or `None` without a body. A frame is large and is read on its own timer, so that encoding it never delays the rest.
 
 ### The board (`board.py`)
 
@@ -121,15 +120,15 @@ class GameView:
 
 ### The conversation (`conversation.py`)
 
-The conversation is WICA's own transcript (`TranscriptLog` and its panel), which the controller builds over the agent. Pictionagent adds one thing: the **display hook** WICA's transcript accepts, `display_entry(entry)`, which says how an entry reads:
+The conversation is WICA's own transcript (`TranscriptLog` and its panel), which the controller builds over the agent. Pictionagent adds one thing: the **display hook** WICA's transcript accepts, which says how an entry reads. It tries the capabilities' own labels first (the session's `entry_labels`: `hearing`'s `🗣️ "…"`, the page's `⌨️ "…"`, the robot's people), then `display_entry(entry)`:
 
 | Entry | Shown as |
 |---|---|
-| `player_utterance` | The utterance, as the players' side of the conversation |
+| `speech_input`, `typed_input` | Their capability's label, as the players' side of the conversation |
 | A `draw_item` execution | `draw_item(item=«hidden»)`, whatever its state |
-| Any other Command execution, any body input | WICA's default, or the body's own label for its entries |
+| Any other Command execution, any other entry | WICA's default, or its capability's own label |
 
-For the Game tab's subtitles, `LastLines` keeps the last line each side said: the last non-empty `player_utterance`, followed by a World listener; and the text of the last output Command (`is_output`), from the agent's `on_agent_command` event, which carries the whole line. It is written from the session's loop and read from the page's threads, so it is thread-safe. The controller builds it over the agent and fills `GameView.lines` from it.
+For the Game tab's subtitles, `LastLines` keeps the last line each side said: the last non-empty `speech_input` or `typed_input`, followed by a World listener on each that is registered; and the text of the last output Command (`is_output`), from the agent's `on_agent_command` event, which carries the whole line. It is written from the session's loop and read from the page's threads, so it is thread-safe. The controller builds it over the agent and fills `GameView.lines` from it.
 
 ### The secret
 
@@ -146,12 +145,12 @@ What redaction does not cover:
 
 ### The module panels
 
-Drawn only when the capability is there ([capabilities.md](capabilities.md)):
+Drawn only when the capability is there ([session.md](session.md), "The controller"):
 
 | Panel | When | Shows |
 |---|---|---|
-| Speech | `hears_speech` | The recogniser's status, the mic's health, the partial text of what is being said, and the mute button |
-| Body | `body` is `reachy` | The robot's view: its camera frame and its status line. The computer shows nothing of its own in v1: no camera without hand signs |
+| Speech | `hearing` was added | The recogniser's status, the mic's health, the partial text of what is being said, and the mute button |
+| Body | the body is the robot | The robot's view: its camera frame and its status line. The computer shows nothing of its own in v1: no camera without hand signs |
 
 ### The mute button
 

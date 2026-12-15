@@ -1,7 +1,8 @@
 """One session, through the controller's public verbs and its snapshot (specs/session.md).
 
 Whole rounds are played over a fake body, a fake recogniser, a fixed drawing and a reactive fake
-host (tests/host.py), with WICA's real agent, World and Commands in between.
+host (tests/host.py), with WICA Interaction's real session, WICA's real agent, World and Commands
+in between.
 """
 
 from __future__ import annotations
@@ -16,64 +17,38 @@ from typing import Any
 
 import pytest
 from asr_engine.config import ASREngineConfig
-from wica import OutputStream, TextPart
+from wica import OutputStream, TextPart, World
 from wica.config import WicaConfig
-from wica_interaction.computer.config import ComputerConfig
-from wica_interaction.config import AppConfig
-from wica_interaction.embodiment import InputEntry
-from wica_interaction.reachy.config import ReachyConfig
+from wica_interaction.capabilities.hearing import SPEECH_INPUT
+from wica_interaction.capabilities.page import TYPED_INPUT
+from wica_interaction.capability import InputEntry
 
 from pictionagent import world as w
-from pictionagent.config import GameConfig, PictionagentConfig
+from pictionagent.config import GameConfig
 from pictionagent.controller import GameController
 from pictionagent.conversation import HIDDEN, LinesView
 from pictionagent.drawer import segments_of
 from pictionagent.world import GamePhase, RoundOutcome
-from tests.fakes import FakeASREngine, FakeAudioSource, FakeEmbodiment, FakeInput
+from tests.fakes import (
+    FAKE_SPEECH_SECTION,
+    FakeASREngine,
+    FakeAudioSource,
+    FakeEmbodiment,
+    FakeInput,
+    game_config,
+    hearing_over,
+)
 from tests.host import Host, install
 from tests.support import SQUARE, fixed_generate, wait_for
 
 REPO = Path(__file__).resolve().parent.parent
+HOST_FILE = str(REPO / "prompts" / "host.md")
 ROUND_TIMEOUT = 10.0
 
 
 def wica_config(**agent: Any) -> WicaConfig:
     return WicaConfig.from_dict(
-        {
-            "agent": {
-                "provider": "fake",
-                "model": "host",
-                "system_prompt_file": str(REPO / "prompts" / "host.md"),
-                **agent,
-            }
-        }
-    )
-
-
-def config(
-    *,
-    body: str = "none",
-    asr: bool = False,
-    game: GameConfig | None = None,
-    wica: WicaConfig | None = None,
-) -> PictionagentConfig:
-    agent = wica or wica_config()
-    asr_config = ASREngineConfig() if asr else None
-    app = AppConfig(wica=agent, asr_engine=asr_config or ASREngineConfig())
-    body_config: ComputerConfig | ReachyConfig | None = None
-    if body == "reachy":
-        body_config = ReachyConfig.__new__(ReachyConfig)
-        body_config.app = app
-    elif body == "computer":
-        # The spoken computer: its voice's config is never read, the fake body is built instead.
-        body_config = ComputerConfig.__new__(ComputerConfig)
-        body_config.app = app
-        body_config.tts_engine = object()  # type: ignore[assignment]
-    return PictionagentConfig(
-        wica=agent,
-        game=game or GameConfig(segment_delay_ms=100, grace_seconds=1),
-        asr=asr_config,
-        body=body_config,
+        {"agent": {"provider": "fake", "model": "host", **agent}}
     )
 
 
@@ -88,8 +63,10 @@ class Session:
         engine: FakeASREngine | None = None,
         asr_error: Exception | None = None,
         host: Host | None = None,
-        kind: str = "reachy",
-        **config_args: Any,
+        robot: bool = True,
+        wica: WicaConfig | None = None,
+        persona_file: str | None = HOST_FILE,
+        game: GameConfig | None = None,
     ) -> None:
         self.host = host or Host()
         self.models = install(monkeypatch, self.host)
@@ -97,13 +74,12 @@ class Session:
         self.engine = engine
         self.mics: list[Any] = []
 
-        # The body asked for; any other — the computer without a voice, built when no body is
-        # given or when the robot cannot be entered — is a voiceless fake computer.
+        # The body asked for; the computer (the fallback, or the only body when none is given) is
+        # a voiceless fake computer.
         self.computer: FakeEmbodiment | None = None
 
         def body_factory(config: Any) -> Any:
-            asked = isinstance(config, ReachyConfig) or kind == "computer"
-            if body is not None and asked:
+            if body is not None and config.body.capabilities == body.capability_names:
                 return body
             self.computer = FakeEmbodiment(display_name="computer", speaks=False)
             return self.computer
@@ -116,13 +92,19 @@ class Session:
             return engine
 
         self.controller = GameController(
-            config(
-                body=kind if body is not None else "none",
-                asr=engine is not None or asr_error is not None,
-                **config_args,
+            game_config(
+                wica or wica_config(),
+                body=body,
+                robot=robot,
+                hearing=(
+                    hearing_over(engine_factory)
+                    if engine is not None or asr_error is not None
+                    else None
+                ),
+                persona_file=persona_file,
+                game=game,
             ),
             body_factory=body_factory,
-            asr_engine_factory=engine_factory,
             generate=fixed_generate,
         )
         self.host.world = self.controller.world
@@ -137,7 +119,9 @@ class Session:
         self.controller.submit_utterance(text)
 
     def persona(self) -> str:
-        model = self.models[0]
+        # The model that was called: a robot that could not be entered left a first agent
+        # behind, built and closed before the computer's.
+        model = next((m for m in self.models if m.calls), self.models[0])
         system = model.calls[0][0] if model.calls else None
         return str(system.content) if system is not None else ""
 
@@ -163,6 +147,18 @@ def transcript_text(controller: GameController) -> str:
         f"{m.get('metadata', {}).get('title', '')} {m.get('content', '')}"
         for m in conversation
     )
+
+
+def registered(session: Session) -> set[str]:
+    """The names of the Commands the session's agent can issue."""
+    assert session.controller.session is not None
+    wica = session.controller.session.wica
+    assert wica is not None
+    return set(wica.agent.commands)
+
+
+def run(session: Session, coro: Any) -> Any:
+    return session.controller.run(coro, timeout=2)
 
 
 # --- Whole rounds ---------------------------------------------------------------------------------
@@ -273,20 +269,29 @@ def test_the_secret_never_reaches_the_conversation_before_the_end(
 
 
 def test_the_computer_without_a_voice_writes(sessions: Callable[..., Session]) -> None:
+    """The computer with nothing activated: the text voice speaks, typed lines are the way in,
+    and the prompt reads the character, the text voice, the game, then the page."""
     session = sessions()
     session.controller.start()
-    assert session.controller.body is session.computer
+    assert session.controller.body == "computer"
+    assert not session.controller.hears_speech
 
     session.say("hello")
 
     wait_for(lambda: bool(session.models[0].calls), timeout=ROUND_TIMEOUT)
-    caps = session.controller.capabilities
-    assert caps.body == "computer" and not caps.speaks_aloud and not caps.hears_speech
     persona = session.persona()
-    assert "The players read you on their screen" in persona
-    assert "The players type to you" in persona
-    assert "Your body" not in persona
-    assert "You are the host of a draw-and-guess game" in persona
+    markers = [
+        "You are the host of a draw-and-guess game",
+        "The players read you on their screen",
+        "## How the game runs",
+        "## Guesses typed",
+        "## Typed text",
+    ]
+    positions = [persona.index(marker) for marker in markers]
+    assert positions == sorted(positions)
+    assert "Let yourself finish" not in persona
+    assert "Your body in the game" not in persona
+    assert "Guesses you hear" not in persona
     wait_for(lambda: "Animals it is!" in transcript_text(session.controller))
 
 
@@ -309,13 +314,6 @@ def wave(direction: str) -> str:
     return f"waved {direction}"
 
 
-def registered(session: Session) -> set[str]:
-    """The names of the Commands the session's agent can issue."""
-    wica = session.controller.wica
-    assert wica is not None
-    return set(wica.agent.commands)
-
-
 async def play_emotion(name: str) -> str:
     """Play an emotion."""
     return f"OK — played the {name!r} emotion."
@@ -335,7 +333,7 @@ def test_a_body_without_emotions_has_no_celebration(
     assert "celebrate" not in registered(waving)
 
 
-def test_a_body_speaks_acts_and_perceives(sessions: Callable[..., Session]) -> None:
+def test_a_robot_speaks_acts_and_perceives(sessions: Callable[..., Session]) -> None:
     people = FakeInput(
         [
             InputEntry(
@@ -347,11 +345,7 @@ def test_a_body_speaks_acts_and_perceives(sessions: Callable[..., Session]) -> N
             )
         ]
     )
-    body = FakeEmbodiment(
-        commands=[wave],
-        inputs=[people],
-        prompt_addendum="\n\n## Your emotions\n\nYou can play: happy.",
-    )
+    body = FakeEmbodiment(commands=[wave, play_emotion], inputs=[people])
     session = sessions(body=body)
 
     assert body.events == ["enter"]
@@ -359,34 +353,39 @@ def test_a_body_speaks_acts_and_perceives(sessions: Callable[..., Session]) -> N
     session.controller.start()
 
     assert people.started
-    caps = session.controller.capabilities
-    assert (caps.body, caps.speaks_aloud, caps.acts, caps.perceives) == (
-        "reachy",
-        True,
-        True,
-        True,
-    )
+    assert session.controller.body == "reachy"
     session.say("Let's play!")
     wait_for(lambda: "Animals it is!" in body.said, timeout=ROUND_TIMEOUT)
     persona = session.persona()
+    # The body's voice first, then the game's section, its robot rules and its celebration.
+    assert persona.index(FAKE_SPEECH_SECTION) < persona.index("## How the game runs")
+    assert "## Let yourself finish" in persona
     assert "You are a Reachy Mini" in persona
-    # The body's addendum follows the body rules (WICA appends its own primer after the persona).
-    assert persona.index("You are a Reachy Mini") < persona.index(
-        "You can play: happy."
-    )
-    assert "wave" in {
-        tool
-        for tool in session.models[0]._tool_names or set()  # pyright: ignore[reportPrivateUsage]
-    }
+    assert "Celebrate every right guess" in persona
+    assert "The players in front of you" in persona
+    assert "The players read you on their screen" not in persona
 
-    # The input writes its own entry, and only that one.
+    # The perception writes its own entry, and only that one.
     assert people.deliver is not None
     people.deliver("people_in_view", "person 1")
     people.deliver(w.SECRET_ITEM, "cheat")
     world = session.controller.world
     assert world is not None
-    assert world.get("people_in_view") == "person 1"
+    wait_for(lambda: world.get("people_in_view") == "person 1")
     assert world.get(w.SECRET_ITEM) != "cheat"
+
+
+def test_a_robot_without_emotions_is_never_told_to_celebrate(
+    sessions: Callable[..., Session],
+) -> None:
+    session = sessions(body=FakeEmbodiment())
+    session.controller.start()
+    session.say("hello")
+    wait_for(lambda: bool(session.models[0].calls), timeout=ROUND_TIMEOUT)
+
+    persona = session.persona()
+    assert "You are a Reachy Mini" in persona
+    assert "celebrate" not in persona
 
 
 # --- Speech ---------------------------------------------------------------------------------------
@@ -399,22 +398,19 @@ def test_a_closed_speech_segment_is_what_the_player_said(
     session = sessions(engine=engine)
     controller = session.controller
     controller.start()
-    assert controller.capabilities.hears_speech
+    assert controller.hears_speech
     assert engine.started
-    # The computer supplies no mic: the one handed to the engine opens the device itself.
-    assert [mic.wraps_a_source for mic in session.mics] == [False]
-    loop = controller._loop  # pyright: ignore[reportPrivateUsage]
+    # The engine reads the body's microphone through the one mic the person can mute.
+    assert len(session.mics) == 1
 
-    asyncio.run_coroutine_threadsafe(engine.hear("let's pl", final=False), loop).result(
-        2
-    )
-    assert controller.snapshot().speech is not None
-    assert controller.snapshot().speech.partial_text == "let's pl"  # type: ignore[union-attr]
+    run(session, engine.hear("let's pl", final=False))
+    speech = controller.snapshot().speech
+    assert speech is not None and speech.partial_text == "let's pl"
     world = controller.world
     assert world is not None
-    assert world.get(w.PLAYER_UTTERANCE) is None
+    assert world.get(SPEECH_INPUT) is None
 
-    asyncio.run_coroutine_threadsafe(engine.hear("Let's play!"), loop).result(2)
+    run(session, engine.hear("Let's play!"))
 
     wait_for(lambda: session.round().category == "Animals", timeout=ROUND_TIMEOUT)
     assert "written down by speech recognition" in session.persona()
@@ -427,9 +423,7 @@ def test_a_muted_microphone_feeds_the_recogniser_silence(
     session = sessions(body=FakeEmbodiment(mic=source), engine=FakeASREngine())
     controller = session.controller
     controller.start()
-    loop = controller._loop  # pyright: ignore[reportPrivateUsage]
     (mic,) = session.mics
-    assert mic.wraps_a_source
 
     async def hear(chunks: list[bytes]) -> list[bytes]:
         """What the recogniser reads when the body's mic produces *chunks*."""
@@ -442,17 +436,22 @@ def test_a_muted_microphone_feeds_the_recogniser_silence(
             mic.stop()
 
     def heard(chunks: list[bytes]) -> list[bytes]:
-        return asyncio.run_coroutine_threadsafe(hear(chunks), loop).result(2)
+        return run(session, hear(chunks))
 
-    assert controller.snapshot().speech.muted is False  # type: ignore[union-attr]
+    def muted() -> bool:
+        speech = controller.snapshot().speech
+        assert speech is not None
+        return speech.muted
+
+    assert muted() is False
     assert heard([b"\x01\x02\x03\x04"]) == [b"\x01\x02\x03\x04"]
 
     controller.set_muted(True)
-    assert controller.snapshot().speech.muted is True  # type: ignore[union-attr]
+    assert muted() is True
     assert heard([b"\x01\x02\x03\x04", b"\x05\x06"]) == [bytes(4), bytes(2)]
 
     controller.set_muted(False)
-    assert controller.snapshot().speech.muted is False  # type: ignore[union-attr]
+    assert muted() is False
     assert heard([b"\x07\x08"]) == [b"\x07\x08"]
 
 
@@ -465,9 +464,8 @@ def test_what_the_recogniser_closes_while_muted_is_still_delivered(
     controller = session.controller
     controller.start()
     controller.set_muted(True)
-    loop = controller._loop  # pyright: ignore[reportPrivateUsage]
 
-    asyncio.run_coroutine_threadsafe(engine.hear("Let's play!"), loop).result(2)
+    run(session, engine.hear("Let's play!"))
 
     wait_for(lambda: session.round().category == "Animals", timeout=ROUND_TIMEOUT)
 
@@ -493,7 +491,7 @@ def test_an_empty_typed_line_wakes_nobody(sessions: Callable[..., Session]) -> N
 
     world = session.controller.world
     assert world is not None
-    assert world.get(w.PLAYER_UTTERANCE) is None
+    assert world.get(TYPED_INPUT) is None
     assert not session.models[0].calls
 
 
@@ -521,12 +519,22 @@ def test_a_robot_that_cannot_enter_leaves_the_computer(
 
     assert "Reachy Mini: no robot" in session.controller.missing
     # The computer instead, without a voice: the game is played by typing.
-    assert session.controller.capabilities.body == "computer"
-    assert not session.controller.capabilities.speaks_aloud
-    assert session.controller.body is session.computer
+    assert session.controller.body == "computer"
+    assert session.computer is not None and session.computer.events == ["enter"]
     session.say("Let's play!")
     session.wait_phase(GamePhase.RESOLVED)
     assert body.said == []
+    assert "The players read you on their screen" in session.persona()
+
+
+def test_a_robot_that_cannot_enter_keeps_hearing_on_the_computer(
+    sessions: Callable[..., Session],
+) -> None:
+    body = FakeEmbodiment(enter_error=RuntimeError("no robot"))
+    session = sessions(body=body, engine=FakeASREngine())
+
+    assert session.controller.body == "computer"
+    assert session.controller.hears_speech
 
 
 def test_a_body_degraded_part_is_listed(sessions: Callable[..., Session]) -> None:
@@ -534,7 +542,7 @@ def test_a_body_degraded_part_is_listed(sessions: Callable[..., Session]) -> Non
     session = sessions(body=body)
 
     assert "TTS: no key" in session.controller.missing
-    assert session.controller.body is body
+    assert session.controller.body == "reachy"
 
 
 def test_an_engine_that_cannot_be_built_leaves_typing(
@@ -543,12 +551,12 @@ def test_an_engine_that_cannot_be_built_leaves_typing(
     session = sessions(asr_error=ValueError("no Deepgram key"))
     session.controller.start()
 
-    assert "Speech recognition: no Deepgram key" in session.controller.missing
-    assert not session.controller.capabilities.hears_speech
+    assert "hearing: no Deepgram key" in session.controller.missing
+    assert not session.controller.hears_speech
     assert session.controller.snapshot().speech is None
     session.say("Let's play!")
     wait_for(lambda: session.round().category == "Animals", timeout=ROUND_TIMEOUT)
-    assert "The players type to you" in session.persona()
+    assert "Guesses you hear" not in session.persona()
 
 
 def test_an_agent_that_cannot_be_built_opens_with_no_game(
@@ -563,18 +571,19 @@ def test_an_agent_that_cannot_be_built_opens_with_no_game(
     view = session.controller.snapshot()
     assert not view.running
     assert view.round.phase is GamePhase.IDLE
+    assert session.controller.game is None
     session.say("Let's play!")  # nothing to deliver to, nothing raised
 
 
-def test_an_unreadable_character_file_is_listed(
+def test_an_unreadable_persona_file_is_listed(
     sessions: Callable[..., Session],
 ) -> None:
-    session = sessions(wica=wica_config(system_prompt_file="/nowhere/host.md"))
+    session = sessions(persona_file="/nowhere/host.md")
 
-    # The character file's path, as the platform writes it (`C:\\nowhere\\host.md` on Windows).
+    # The persona file's path, as the platform writes it (`C:\\nowhere\\host.md` on Windows).
     missing = session.controller.missing
     assert any("nowhere" in line and "host.md" in line for line in missing), missing
-    assert session.controller.wica is None
+    assert session.controller.world is None
 
 
 def test_a_degraded_controller_carries_its_message() -> None:
@@ -584,6 +593,7 @@ def test_a_degraded_controller_carries_its_message() -> None:
 
     controller.start()
     controller.submit_utterance("hello")
+    controller.set_muted(True)
     view = controller.snapshot()
     controller.close()
     controller.close()
@@ -597,7 +607,10 @@ def test_a_missing_drawing_token_is_listed(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.delenv("PICTIONAGENT_TEST_HF", raising=False)
     install(monkeypatch, Host())
     controller = GameController(
-        config(game=GameConfig(hf_token_env="PICTIONAGENT_TEST_HF"))
+        game_config(
+            wica_config(), game=GameConfig(hf_token_env="PICTIONAGENT_TEST_HF")
+        ),
+        body_factory=lambda _config: FakeEmbodiment(speaks=False),
     )
     try:
         assert any(
@@ -631,8 +644,9 @@ def test_close_ends_a_running_drawing_and_releases_everything(
     assert people.stopped
     assert engine.stopped
     assert body.events == ["enter", "exit"]
-    loop = session.controller._loop  # pyright: ignore[reportPrivateUsage]
-    assert loop.is_closed()
+    assert session.controller.session is not None
+    loop = session.controller.session.loop
+    wait_for(lambda: not loop.is_running())
 
 
 def test_close_without_start(sessions: Callable[..., Session]) -> None:
@@ -675,9 +689,9 @@ class StuckVoiceBody(FakeEmbodiment):
 def test_close_is_bounded_when_the_voice_is_stuck(
     sessions: Callable[..., Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import pictionagent.controller as controller_module
+    import wica_interaction.session as session_module
 
-    monkeypatch.setattr(controller_module, "_STEP_TIMEOUT_S", 0.5)
+    monkeypatch.setattr(session_module, "_SHUTDOWN_TIMEOUT_S", 0.5)
     body = StuckVoiceBody()
     session = sessions(body=body)
     session.controller.start()
@@ -688,27 +702,26 @@ def test_close_is_bounded_when_the_voice_is_stuck(
     session.controller.close()
 
     # WICA gives up on a Command that will not cancel after its own drain timeout (5 s); every
-    # step after it is bounded by the controller.
+    # step after it is bounded by the session.
     assert time.monotonic() - started < 12
     assert body.events == ["enter", "exit"]
 
 
-def test_the_computers_own_addendum_is_left_out(
+def test_the_spoken_computer_is_taught_to_let_itself_finish(
     sessions: Callable[..., Session],
 ) -> None:
-    computer = FakeEmbodiment(
-        display_name="computer",
-        prompt_addendum="\n\n## Your replies are shown as text\n\nThe person talks out loud.",
-    )
-    session = sessions(body=computer, kind="computer")
+    computer = FakeEmbodiment(display_name="computer")
+    session = sessions(body=computer, robot=False)
     session.controller.start()
     session.say("hello")
     wait_for(lambda: bool(session.models[0].calls), timeout=ROUND_TIMEOUT)
 
-    caps = session.controller.capabilities
-    assert (caps.body, caps.speaks_aloud) == ("computer", True)
-    assert "Your replies are shown as text" not in session.persona()
-    assert "Your voice speaks it out loud" in session.persona()
+    assert session.controller.body == "computer"
+    persona = session.persona()
+    assert FAKE_SPEECH_SECTION in persona
+    assert "## Let yourself finish" in persona
+    assert "The players read you on their screen" not in persona
+    assert "Your body in the game" not in persona
 
 
 def test_not_even_a_computer_still_plays_by_typing(
@@ -721,12 +734,54 @@ def test_not_even_a_computer_still_plays_by_typing(
             display_name="computer", enter_error=RuntimeError("no audio")
         )
 
-    controller = GameController(config(), body_factory=no_body, generate=fixed_generate)
+    controller = GameController(
+        game_config(wica_config()), body_factory=no_body, generate=fixed_generate
+    )
     try:
-        assert controller.body is None
-        assert controller.capabilities.body == "none"
+        assert controller.body == "none"
         assert "computer: no audio" in controller.missing
-        assert controller.wica is not None
-        assert controller.wica.agent.output_command_name == "say"
+        assert controller.session is not None
+        wica = controller.session.wica
+        assert wica is not None
+        assert wica.agent.output_command_name == "say"
     finally:
         controller.close()
+
+
+# --- The voice the countdown waits for -------------------------------------------------------------
+
+
+def test_the_voice_is_busy_while_a_call_of_the_output_command_runs(
+    world: World,
+) -> None:
+    """What the countdown asks: a call of the output Command, as the agent names it, still
+    `running` in the World. Another Command running, or the voice's call done, is not speaking."""
+    from types import SimpleNamespace
+
+    from wica import CommandExecution
+
+    from pictionagent.controller import _voice_busy
+
+    for key in ("agent:command:c1", "agent:command:c2"):
+        world.register(key, CommandExecution, serialize_fn=lambda _v, _p: [])
+    agent = SimpleNamespace(output_command_name="say")
+    busy = _voice_busy(SimpleNamespace(agent=agent, world=world))  # pyright: ignore[reportArgumentType]
+
+    assert not busy()  # registered, nothing written yet
+    world.update(
+        "agent:command:c1", CommandExecution(name="draw_item", args={}, state="running")
+    )
+    assert not busy()
+    world.update(
+        "agent:command:c2", CommandExecution(name="say", args={}, state="running")
+    )
+    assert busy()
+    world.update(
+        "agent:command:c2", CommandExecution(name="say", args={}, state="complete")
+    )
+    assert not busy()
+    agent.output_command_name = None  # no voice at all
+    world.update(
+        "agent:command:c2", CommandExecution(name="say", args={}, state="running")
+    )
+    assert not busy()

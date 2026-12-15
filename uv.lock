@@ -3163,9 +3163,6 @@ tts-phonon = [
 tts-pocket = [
     { name = "tts-engine", extra = ["pocket"] },
 ]
-voice = [
-    { name = "wica-interaction", extra = ["computer"] },
-]
 wica-anthropic = [
     { name = "wica", extra = ["anthropic"] },
 ]
@@ -3187,7 +3184,7 @@ wica-openai-compatible = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "pictionagent", extra = ["asr-deepgram", "asr-mlx-audio", "asr-silero", "audio-processing", "reachy", "reachy-sim", "tts-phonon", "voice", "wica-anthropic", "wica-huggingface-hub"] },
+    { name = "pictionagent", extra = ["asr-deepgram", "asr-mlx-audio", "asr-silero", "audio-processing", "reachy", "reachy-sim", "tts-phonon", "wica-anthropic", "wica-huggingface-hub"] },
     { name = "pyright" },
     { name = "pytest" },
     { name = "ruff" },
@@ -3226,15 +3223,14 @@ requires-dist = [
     { name = "wica", extras = ["openai-compatible"], marker = "extra == 'wica-openai-compatible'", git = "https://github.com/funwithagents/wica-framework?rev=main" },
     { name = "wica-interaction", git = "https://github.com/funwithagents/wica-interaction?rev=main" },
     { name = "wica-interaction", extras = ["audio-processing"], marker = "extra == 'audio-processing'", git = "https://github.com/funwithagents/wica-interaction?rev=main" },
-    { name = "wica-interaction", extras = ["computer"], marker = "extra == 'voice'", git = "https://github.com/funwithagents/wica-interaction?rev=main" },
     { name = "wica-interaction", extras = ["reachy"], marker = "extra == 'reachy'", git = "https://github.com/funwithagents/wica-interaction?rev=main" },
     { name = "wica-interaction", extras = ["reachy-sim"], marker = "extra == 'reachy-sim'", git = "https://github.com/funwithagents/wica-interaction?rev=main" },
 ]
-provides-extras = ["voice", "audio-processing", "reachy", "reachy-sim", "wica-anthropic", "wica-huggingface-hub", "wica-openai", "wica-gemini", "wica-mistral", "wica-openai-compatible", "asr-deepgram", "asr-mistral", "asr-openai-compatible", "asr-mlx-audio", "asr-silero", "tts-elevenlabs", "tts-gradium", "tts-mistral", "tts-deepgram", "tts-gemini", "tts-cartesia", "tts-openai", "tts-openai-compatible", "tts-pocket", "tts-phonon", "tts-kokoro"]
+provides-extras = ["audio-processing", "reachy", "reachy-sim", "wica-anthropic", "wica-huggingface-hub", "wica-openai", "wica-gemini", "wica-mistral", "wica-openai-compatible", "asr-deepgram", "asr-mistral", "asr-openai-compatible", "asr-mlx-audio", "asr-silero", "tts-elevenlabs", "tts-gradium", "tts-mistral", "tts-deepgram", "tts-gemini", "tts-cartesia", "tts-openai", "tts-openai-compatible", "tts-pocket", "tts-phonon", "tts-kokoro"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "pictionagent", extras = ["voice", "audio-processing", "reachy", "reachy-sim"], editable = "." },
+    { name = "pictionagent", extras = ["audio-processing", "reachy", "reachy-sim"], editable = "." },
     { name = "pictionagent", extras = ["wica-anthropic", "wica-huggingface-hub", "asr-deepgram", "asr-mlx-audio", "asr-silero", "tts-phonon"], editable = "." },
     { name = "pyright", specifier = ">=1.1.414" },
     { name = "pytest", specifier = ">=9.2.0" },
@@ -5143,7 +5139,7 @@ wheels = [
 [[package]]
 name = "wica"
 version = "0.1.0"
-source = { git = "https://github.com/funwithagents/wica-framework?rev=main#fd58ff5260174f1cf119c4b75c45871aa90fd4b8" }
+source = { git = "https://github.com/funwithagents/wica-framework?rev=main#25b4b3d50edc09a3736995d85b08d8fdbb148a58" }
 dependencies = [
     { name = "langchain" },
     { name = "langchain-core" },
@@ -5177,7 +5173,7 @@ openai-compatible = [
 [[package]]
 name = "wica-interaction"
 version = "0.1.0"
-source = { git = "https://github.com/funwithagents/wica-interaction?rev=main#5c382978a845e81763c9b621cf95ca5ade914252" }
+source = { git = "https://github.com/funwithagents/wica-interaction?rev=main#0b68d732ea578c0c18aeee0966a94151885cf224" }
 dependencies = [
     { name = "asr-engine" },
     { name = "gradio" },
@@ -5191,9 +5187,6 @@ dependencies = [
 audio-processing = [
     { name = "aec-audio-processing" },
     { name = "samplerate" },
-]
-computer = [
-    { name = "tts-engine" },
 ]
 reachy = [
     { name = "reachy-mini-bridge" },

@@ -19,7 +19,8 @@ from collections.abc import Iterator
 import pytest
 from wica import World
 
-from pictionagent.world import register_world, seed_world
+from pictionagent.capability import GameProducer
+from pictionagent.world import game_entries
 
 CATEGORIES = ("Animals", "Monuments", "Vehicles")
 
@@ -38,10 +39,21 @@ def loop() -> Iterator[asyncio.AbstractEventLoop]:
 
 @pytest.fixture
 def world(loop: asyncio.AbstractEventLoop) -> Iterator[World]:
-    """The game's World in the production order: registered, started, then seeded."""
+    """The game's World in the production order: its entries registered, the World started, then
+    the game's producer started (it seeds the World and derives the phase), as the session does."""
     game_world = World(loop)
-    register_world(game_world)
+    for entry in game_entries():
+        game_world.register(
+            entry.key,
+            entry.type,
+            serialize_fn=entry.serialize_fn,
+            include_in_prompt=entry.include_in_prompt,
+            triggers_llm_call=entry.triggers_llm_call,
+            ttl=entry.ttl,
+        )
     game_world.start()
-    seed_world(game_world, categories=CATEGORIES)
+    producer = GameProducer(game_world, None, CATEGORIES)
+    asyncio.run_coroutine_threadsafe(producer.start(game_world.update), loop).result(5)
     yield game_world
+    asyncio.run_coroutine_threadsafe(producer.stop(), loop).result(5)
     game_world.stop()

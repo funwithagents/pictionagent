@@ -1,4 +1,4 @@
-"""The persona assembled per session (specs/persona.md), and the game rules it teaches
+"""The game's section of the host's prompt (specs/persona.md), and the game rules it teaches
 (specs/game.md, "What the game-rules fragment says")."""
 
 from __future__ import annotations
@@ -11,22 +11,24 @@ import pytest
 from wica import World
 
 from pictionagent import world as w
-from pictionagent.capabilities import Body, Capabilities
 from pictionagent.commands import build_commands
 from pictionagent.drawer import Drawer
-from pictionagent.persona import assemble_persona, fragment
+from pictionagent.persona import (
+    Setup,
+    fragment,
+    game_instructions,
+    text_voice_instructions,
+)
 from tests.support import fixed_generate
 
-CHARACTER = "# Who you are\n\nYou are a cheerful test host.\n"
 REPO = Path(__file__).resolve().parent.parent
 
-# A distinctive line from each fragment, to tell which ones a prompt holds.
+# A distinctive line from each fragment of the game's section, to tell which ones it holds.
 MARKERS = {
     "game_rules": "## How the game runs",
-    "speaking_aloud": "Your voice speaks it out loud",
-    "speaking_text": "The players read you on their screen",
+    "speaking_aloud": "## Let yourself finish",
     "hearing_speech": "written down by speech recognition",
-    "hearing_typed": "The players type to you",
+    "hearing_typed": "## Guesses typed",
     "reachy": "You are a Reachy Mini",
 }
 
@@ -43,143 +45,106 @@ def fragments_in(prompt: str) -> set[str]:
     return {name for name, marker in MARKERS.items() if marker in prompt}
 
 
-def every_capability_set() -> list[Capabilities]:
-    bodies: tuple[Body, ...] = ("none", "computer", "reachy")
-    sets = []
-    for body, hears, acts, perceives in itertools.product(
-        bodies, (False, True), (False, True), (False, True)
+def every_setup() -> list[Setup]:
+    setups = []
+    for spoken, hears, robot, acts, perceives in itertools.product(
+        (False, True), repeat=5
     ):
-        if body == "none" and (acts or perceives):
-            continue
-        sets.append(
-            Capabilities(
-                body=body,
-                speaks_aloud=body != "none",
-                hears_speech=hears,
-                acts=acts,
-                perceives=perceives,
-            )
-        )
-    return sets
+        if not robot and (acts or perceives):
+            continue  # only the robot acts or perceives
+        setups.append(Setup(spoken, hears, robot, acts, perceives))
+    return setups
 
 
 # --- Which parts, in which order ------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("caps", every_capability_set(), ids=repr)
-def test_each_session_gets_exactly_its_fragments(caps: Capabilities) -> None:
-    prompt = assemble_persona(CHARACTER, caps, grace_seconds=10)
+@pytest.mark.parametrize("setup", every_setup(), ids=repr)
+def test_each_setup_gets_exactly_its_fragments(setup: Setup) -> None:
+    section = game_instructions(setup, grace_seconds=10)
 
-    expected = {
-        "game_rules",
-        "speaking_aloud" if caps.speaks_aloud else "speaking_text",
-        "hearing_speech" if caps.hears_speech else "hearing_typed",
-    }
-    if caps.body == "reachy":
+    expected = {"game_rules", "hearing_typed"}
+    if setup.spoken:
+        expected.add("speaking_aloud")
+    if setup.hears_speech:
+        expected.add("hearing_speech")
+    if setup.robot:
         expected.add("reachy")
-    assert fragments_in(prompt) == expected
+    assert fragments_in(section) == expected
 
 
-@pytest.mark.parametrize("caps", every_capability_set(), ids=repr)
-def test_no_placeholder_or_marker_is_left(caps: Capabilities) -> None:
-    prompt = assemble_persona(
-        CHARACTER, caps, grace_seconds=7, body_addendum="\n\n## Extra"
+@pytest.mark.parametrize("setup", every_setup(), ids=repr)
+def test_no_placeholder_or_marker_is_left(setup: Setup) -> None:
+    section = game_instructions(setup, grace_seconds=7)
+
+    assert "{" not in section
+    assert "<!--" not in section
+    assert "\n\n\n" not in section
+
+
+def test_the_parts_come_in_order_with_the_rules_first() -> None:
+    section = game_instructions(
+        Setup(spoken=True, hears_speech=True, robot=True, acts=True), grace_seconds=10
     )
 
-    assert "{" not in prompt
-    assert "<!--" not in prompt
-    assert "\n\n\n" not in prompt
-
-
-def test_the_parts_come_in_order_with_the_character_first() -> None:
-    caps = Capabilities(body="reachy", speaks_aloud=True, hears_speech=True, acts=True)
-    addendum = "\n\n## Your emotions\n\nThe emotions you can play: happy, sad."
-
-    prompt = assemble_persona(CHARACTER, caps, grace_seconds=10, body_addendum=addendum)
-
-    assert prompt.startswith(CHARACTER.strip())
-    positions = [
-        prompt.index(MARKERS["game_rules"]),
-        prompt.index(MARKERS["speaking_aloud"]),
-        prompt.index(MARKERS["hearing_speech"]),
-        prompt.index(MARKERS["reachy"]),
-        prompt.index("## Your emotions"),
-    ]
+    assert section.startswith(MARKERS["game_rules"])
+    positions = [section.index(marker) for marker in MARKERS.values()]
     assert positions == sorted(positions)
-    assert prompt.rstrip().endswith("happy, sad.")
 
 
 def test_the_grace_duration_is_the_configured_one() -> None:
-    prompt = assemble_persona(CHARACTER, Capabilities(), grace_seconds=7)
+    section = game_instructions(Setup(), grace_seconds=7)
 
-    assert "start_grace_period(7)" in prompt
-    assert "7 seconds left" in prompt
+    assert "start_grace_period(7)" in section
+    assert "7 seconds left" in section
 
 
-def test_an_empty_addendum_adds_nothing() -> None:
-    caps = Capabilities(body="computer", speaks_aloud=True)
+def test_the_text_voice_says_the_lines_are_read() -> None:
+    text = text_voice_instructions()
 
-    assert assemble_persona(CHARACTER, caps, grace_seconds=10, body_addendum="  ") == (
-        assemble_persona(CHARACTER, caps, grace_seconds=10)
-    )
+    assert "The players read you on their screen" in text
+    # How the host addresses the players is WICA's primer's to teach, not the game's.
+    assert "<say>" not in text
+    assert "out loud" not in text
 
 
 # --- The robot's paragraphs -----------------------------------------------------------------------
 
 
 def test_a_robot_that_does_not_act_is_told_of_no_robot_command() -> None:
-    caps = Capabilities(body="reachy", speaks_aloud=True, acts=False, perceives=False)
+    section = game_instructions(Setup(spoken=True, robot=True), grace_seconds=10)
 
-    prompt = assemble_persona(CHARACTER, caps, grace_seconds=10)
-
-    assert MARKERS["reachy"] in prompt
-    assert not any(name in prompt for name in ROBOT_COMMANDS)
-
-
-def test_a_robot_that_acts_is_told_how_to_move() -> None:
-    caps = Capabilities(body="reachy", speaks_aloud=True, acts=True)
-
-    prompt = assemble_persona(CHARACTER, caps, grace_seconds=10)
-
-    assert "`play_emotion`" in prompt
-    assert "never speak and play an emotion in the same turn" in prompt
+    assert MARKERS["reachy"] in section
+    assert not any(name in section for name in ROBOT_COMMANDS)
 
 
 def test_a_robot_that_acts_celebrates_every_right_guess() -> None:
-    acting = assemble_persona(
-        CHARACTER,
-        Capabilities(body="reachy", speaks_aloud=True, acts=True),
-        grace_seconds=10,
+    acting = game_instructions(
+        Setup(spoken=True, robot=True, acts=True), grace_seconds=10
     )
-    still = assemble_persona(
-        CHARACTER,
-        Capabilities(body="reachy", speaks_aloud=True, acts=False),
-        grace_seconds=10,
-    )
+    still = game_instructions(Setup(spoken=True, robot=True), grace_seconds=10)
 
     assert "Celebrate every right guess" in acting
     assert "you always call `celebrate`, before you say a word about it" in acting
     assert "stop what is running and call `celebrate`, without a word" in acting
     assert "once it has completed: say the guess is right" in acting
     assert "Never answer an ordinary wrong guess with one" in acting
+    assert "never speak and play an emotion in the same turn" in acting
     assert "Celebrate every right guess" not in still
 
 
 def test_a_robot_that_does_not_perceive_is_told_of_no_players_in_view() -> None:
-    blind = assemble_persona(
-        CHARACTER,
-        Capabilities(body="reachy", speaks_aloud=True, acts=True, perceives=False),
-        grace_seconds=10,
+    blind = game_instructions(
+        Setup(spoken=True, robot=True, acts=True), grace_seconds=10
     )
-    seeing = assemble_persona(
-        CHARACTER,
-        Capabilities(body="reachy", speaks_aloud=True, acts=True, perceives=True),
-        grace_seconds=10,
+    seeing = game_instructions(
+        Setup(spoken=True, robot=True, acts=True, perceives=True), grace_seconds=10
     )
 
-    assert "camera" not in blind
+    assert "The players in front of you" not in blind
     assert "The people around you" not in blind
-    assert "A camera in your head sees the faces" in seeing
+    assert "The players in front of you" in seeing
+    assert "follow the player you are talking with" in seeing
 
 
 def test_no_fragment_mentions_a_setup_the_session_is_not_in() -> None:
@@ -238,20 +203,19 @@ def test_the_rules_ask_for_a_line_with_every_move() -> None:
 
 
 def test_the_countdown_is_announced_with_its_length() -> None:
-    prompt = assemble_persona(CHARACTER, Capabilities(), grace_seconds=20)
+    prompt = game_instructions(Setup(), grace_seconds=20)
 
     assert "start_grace_period(20)` and, in the same response, announce it" in prompt
     assert "20 seconds left to guess" in prompt
 
 
 def test_a_host_that_speaks_aloud_lets_itself_finish() -> None:
-    aloud = assemble_persona(
-        CHARACTER, Capabilities(body="computer", speaks_aloud=True), grace_seconds=10
-    )
-    written = assemble_persona(CHARACTER, Capabilities(), grace_seconds=10)
+    aloud = game_instructions(Setup(spoken=True), grace_seconds=10)
+    written = game_instructions(Setup(), grace_seconds=10)
 
     assert "While your `say` is still running, say nothing new" in aloud
-    assert "end that same response with a `<next>` note" in aloud
+    assert "end that same response with a next note" in aloud
+    assert "<say>" not in aloud and "<next>" not in aloud
     assert "Cut yourself off only on purpose" in aloud
     # Written lines are delivered at once: there is nothing to wait for.
     assert "Let yourself finish" not in written

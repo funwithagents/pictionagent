@@ -2,9 +2,9 @@
 
 The conversation is WICA's own transcript. This module gives it two things:
 
-- ``display_entry``, the display hook WICA's transcript accepts: the player's utterance as the
-  players' side, the host's spoken or written lines titled as such, and ``draw_item`` with its
-  argument hidden;
+- ``display_entry``, the display hook WICA's transcript accepts: the host's spoken or written lines
+  titled as such, and ``draw_item`` with its argument hidden; ``with_labels`` tries the
+  capabilities' own labels first (what the players said or typed, the robot's people);
 - ``mask_secret``, which hides ``draw_item``'s argument in the instrumentation events themselves.
   WICA hands each subscriber of an event the same copy of the arguments and lets a subscriber
   change it without touching what the Command receives; subscribed before the transcript, it masks
@@ -24,8 +24,8 @@ from typing import Any
 from wica import CommandExecution, Wica, WorldEntry
 from wica.agent import CommandIssued
 from wica.contrib.gradio import EntryDisplay
-
-from pictionagent import world as w
+from wica_interaction.capabilities.hearing import SPEECH_INPUT
+from wica_interaction.capabilities.page import TYPED_INPUT
 
 HIDDEN = "«hidden»"
 SECRET_COMMAND = "draw_item"
@@ -41,8 +41,6 @@ def _masked(args: Mapping[str, Any]) -> dict[str, Any]:
 def display_entry(entry: WorldEntry) -> EntryDisplay | None:
     """How a game entry reads in the conversation; ``None`` leaves it to WICA's default."""
     value = entry.current.value
-    if entry.key == w.PLAYER_UTTERANCE and value is not None:
-        return EntryDisplay(f'🗣️ "{value}"')
     if isinstance(value, CommandExecution):
         if value.name == SECRET_COMMAND:
             args = ", ".join(f"{k}={v!r}" for k, v in _masked(value.args).items())
@@ -52,10 +50,11 @@ def display_entry(entry: WorldEntry) -> EntryDisplay | None:
     return None
 
 
-def with_body_labels(
+def with_labels(
     labels: Mapping[str, Callable[[Any], str]],
 ) -> Callable[[WorldEntry], EntryDisplay | None]:
-    """The hook, with a body's own labels for its input entries tried first."""
+    """The hook, with the capabilities' own labels for their entries tried first: the session's
+    ``entry_labels`` (``hearing``'s, the page's, the robot's people)."""
 
     def display(entry: WorldEntry) -> EntryDisplay | None:
         label = labels.get(entry.key)
@@ -89,14 +88,17 @@ class LinesView:
 
 class LastLines:
     """The players' last line and the host's, for the subtitles (specs/page.md, "The
-    conversation"). Written from the session's loop, read from the page's threads."""
+    conversation"): the last line heard (``speech_input``) or typed (``typed_input``), whichever
+    is registered. Written from the session's loop, read from the page's threads."""
 
     def __init__(self, wica: Wica) -> None:
         self._lock = threading.Lock()
         self._player = ""
         self._host = ""
         # Async, so it runs on the loop in version order (a sync listener goes to a thread pool).
-        wica.world.add_listener(w.PLAYER_UTTERANCE, self._on_utterance)
+        for key in (SPEECH_INPUT, TYPED_INPUT):
+            if wica.world.is_registered(key):
+                wica.world.add_listener(key, self._on_utterance)
         wica.on_agent_command.subscribe(self._on_command)
 
     async def _on_utterance(self, entry: WorldEntry) -> None:

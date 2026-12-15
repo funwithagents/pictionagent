@@ -65,7 +65,7 @@ Two properties keep the host from losing its place:
 Round time is the drawing time plus the grace duration; guessing is open during both.
 
 - **Drawing time** is the sum of the per-segment paces ([drawing.md](drawing.md)): about fifteen seconds at the defaults.
-- **Grace duration** is the `grace_seconds` field of the `game` section, default 20. The host passes it to `start_grace_period(seconds)` and says it to the players; the game-rules fragment is rendered with the configured value, so the two agree.
+- **Grace duration** is the `grace_seconds` field of the `game` section, default 20. The host passes it to `start_grace_period(seconds)` and says it to the players; the game-rules fragment is rendered with the configured value, so the two agree. The seconds count from the end of the line that announces them, so the players get all of them ([commands.md](commands.md), "The countdown starts once heard").
 - The two timed moments, the drawing finishing and the grace expiring, are not separate inputs. They reach the host as the **completions** of the long-running `draw_item` and `start_grace_period` Commands.
 
 ### Few moves to the drawing
@@ -81,7 +81,7 @@ A round opens in two steps after the players' choice:
 
 ### The game does not order the host's body
 
-How a body reacts to a right guess, and whether that comes before or after the host's words, is that body's rule, in its own persona fragment ([persona.md](persona.md)): the robot celebrates first, in silence, and speaks in the turn its emotion's completion gives. The game's rules and Commands say only what the round needs (stop, say so, end) and nothing about that order, so on a body with no reaction the host answers a right guess in one go.
+How a body reacts to a right guess, and whether that comes before or after the host's words, is that body's rule, in the game's fragment for it ([persona.md](persona.md)): the robot celebrates first, in silence, and speaks in the turn its emotion's completion gives. The game's rules and Commands say only what the round needs (stop, say so, end) and nothing about that order, so on a body with no reaction the host answers a right guess in one go.
 
 ### Resolution
 
@@ -113,7 +113,7 @@ The item is secret until the round is resolved. The host never says or spells it
 6. the secret rule;
 7. how to stop when the players ask.
 
-It names Commands and World entries exactly as [commands.md](commands.md) and [world.md](world.md) do. It says nothing about how the host speaks, hears or moves: that is the capability fragments' ([persona.md](persona.md)). It contains one placeholder, `{grace_seconds}`.
+It names Commands and World entries exactly as [commands.md](commands.md) and [world.md](world.md) do. It says nothing about how the host speaks, hears or moves: that is the other fragments' of the game's section, and the other capabilities' sections ([persona.md](persona.md)). It contains one placeholder, `{grace_seconds}`.
 
 ## Open questions
 

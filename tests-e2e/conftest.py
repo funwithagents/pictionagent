@@ -24,6 +24,7 @@ import pytest
 from player import Player, SpokenPlayer, TypedPlayer
 from scenarios import E2E
 from support import (
+    PLAYER_INPUTS,
     InputLog,
     echo_device,
     fixed_generate,
@@ -34,8 +35,7 @@ from support import (
 )
 from wica.testing import TestRun
 
-from pictionagent import world as w
-from pictionagent.config import load_config
+from pictionagent.config import PictionagentConfig
 from pictionagent.controller import GameController
 
 CONFIGS = Path(__file__).resolve().parent / "configs"
@@ -87,14 +87,12 @@ def _devices() -> tuple[str, str, str | None, str | None]:
 
 
 def _fill(name: str, values: dict[str, Any], out: Path) -> str:
-    """The committed config *name* with *values* set (dotted paths), its character path made
+    """The committed config *name* with *values* set (dotted paths), its persona path made
     absolute, written to *out*."""
     path = CONFIGS / name
     data = json.loads(path.read_text())
-    agent = data["wica"]["agent"]
-    agent["system_prompt_file"] = str(
-        (path.parent / agent["system_prompt_file"]).resolve()
-    )
+    section = data["wica_interaction"]
+    section["persona_file"] = str((path.parent / section["persona_file"]).resolve())
     for dotted, value in values.items():
         *parents, leaf = dotted.split(".")
         node = data
@@ -139,7 +137,7 @@ def _running(
     body_factory: Any = None,
     arrive: Callable[[E2E], None] | None = None,
 ) -> Iterator[E2E]:
-    config = load_config(config_path)
+    config = PictionagentConfig.from_json_file(config_path)
     kwargs: dict[str, Any] = {"generate": fixed_generate}
     if body_factory is not None:
         kwargs["body_factory"] = body_factory
@@ -147,11 +145,11 @@ def _running(
     player: Player | None = None
     run: TestRun | None = None
     try:
-        assert controller.wica is not None and controller.world is not None, (
-            controller.missing
-        )
-        run = TestRun(controller.wica, scenario=request.node.name)
-        utterances = InputLog(controller.world, w.PLAYER_UTTERANCE)
+        session = controller.session
+        assert session is not None and session.wica is not None, controller.missing
+        assert controller.world is not None, controller.missing
+        run = TestRun(session.wica, scenario=request.node.name)
+        utterances = InputLog(controller.world, *PLAYER_INPUTS)
         player = make_player(controller)
         controller.start()
         e2e = E2E(
@@ -195,13 +193,12 @@ def computer_spoken(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[
     require_env("DEEPGRAM_API_KEY")
     mic, voice, speaker, echo = _devices()
     values: dict[str, Any] = {
-        "asr.engine.audio_source.device": mic,
-        "tts.engine.player.device": speaker,
+        "wica_interaction.embodiments.computer.config.microphone.device": mic,
+        "wica_interaction.embodiments.computer.config.speaker.device": speaker,
     }
     if echo is not None:
-        values["audio_processing.echo_cancellation"] = {
-            "enabled": True,
-            "stream_delay_ms": 50,
+        values["wica_interaction.embodiments.computer.config.audio_processing"] = {
+            "echo_cancellation": {"enabled": True, "stream_delay_ms": 50}
         }
     path = _fill("computer-spoken.json", values, tmp_path / "config.json")
     yield from _running(
@@ -274,7 +271,7 @@ def reachy(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[E2E]:
     scene.clear()
     path = _fill(
         "reachy.json",
-        {"reachy.robot": robot_options(host, port)},
+        {"wica_interaction.embodiments.reachy.config.robot": robot_options(host, port)},
         tmp_path / "config.json",
     )
     try:

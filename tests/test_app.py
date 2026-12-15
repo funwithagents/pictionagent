@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from pictionagent.app import main, open_controller
-from pictionagent.config import load_config
+from pictionagent.config import PictionagentConfig
 from pictionagent.controller import GameController
 
 REPO = Path(__file__).resolve().parent.parent
@@ -26,11 +26,11 @@ def test_there_are_three_examples() -> None:
 
 @pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: p.name)
 def test_every_example_loads_and_names_a_character_that_exists(path: Path) -> None:
-    config = load_config(str(path))
+    config = PictionagentConfig.from_json_file(str(path))
 
-    prompt = config.wica.agent.system_prompt_file
-    assert prompt is not None
-    assert Path(prompt).is_file()
+    persona = config.wica_interaction.persona_file
+    assert persona is not None
+    assert Path(persona).is_file()
 
 
 class FakeController:
@@ -103,7 +103,7 @@ def test_a_config_that_cannot_load_opens_a_degraded_session(tmp_path: Path) -> N
     controller = open_controller(str(path))
     try:
         assert isinstance(controller, GameController)
-        assert controller.wica is None
+        assert controller.session is None
         assert "unknown section" in controller.snapshot().missing[0]
     finally:
         controller.close()

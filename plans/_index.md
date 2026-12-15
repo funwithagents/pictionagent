@@ -29,6 +29,8 @@ Implementation plans for Pictionagent — each plan turns a settled part of a sp
 | [202612021716_subtitles-that-fit.md](202612021716_subtitles-that-fit.md) | The subtitles' font shrinks until a long line fits its half, in a row of the same height | Done |
 | [202612031547_wica-interactions-mutable-mic.md](202612031547_wica-interactions-mutable-mic.md) | The mute over WICA Interaction's `MutableMic`, this app's copy removed | Done |
 | [202612032045_people-not-users.md](202612032045_people-not-users.md) | Follow reachy-mini-bridge's and WICA Interaction's perception rename: users become people (`person_event`, `people_in_view`, "The people around you") | Done |
+| [202612130022_on-wica-interaction-session.md](202612130022_on-wica-interaction-session.md) | The game as a WICA Interaction capability on its `Session` ([specs/capability.md](../specs/capability.md) and the specs it updates): `GameCapability`, the config's `game` and `wica_interaction` sections with the family's loaders, the game's prompt section by what the session holds, the text voice, `player_utterance` replaced by `speech_input` and `typed_input` | Done |
+| [202612131156_grace-after-the-announcement.md](202612131156_grace-after-the-announcement.md) | The countdown starts once heard ([specs/commands.md](../specs/commands.md)): `start_grace_period` waits for the host's voice to finish the line announcing it, so the players get every second and a countdown never ends unheard while the host speaks | Done |
 | _(add plans here — see [_plan-template.md](_plan-template.md))_ | | |
 
 ## Status legend

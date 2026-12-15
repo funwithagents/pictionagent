@@ -14,7 +14,6 @@ from PIL import Image
 from wica_interaction.embodiment import EmbodimentView
 
 from pictionagent.board import Reveal, RoundView
-from pictionagent.capabilities import Capabilities
 from pictionagent.controller import BodyView, GameController, GameView, SpeechView
 from pictionagent.conversation import LinesView
 from pictionagent.drawer import Point, segments_of
@@ -46,7 +45,6 @@ def view(**round_fields: Any) -> GameView:
     return GameView(
         running=True,
         missing=(),
-        capabilities=Capabilities(),
         round=RoundView(**round_fields),
         speech=None,
     )
@@ -307,7 +305,6 @@ def test_muting_sends_the_button_and_the_speech_status_only() -> None:
         return GameView(
             running=True,
             missing=(),
-            capabilities=Capabilities(hears_speech=True),
             round=RoundView(),
             speech=SpeechView(True, None, "", muted=muted),
         )
@@ -331,7 +328,6 @@ def test_a_new_partial_sends_the_subtitles_and_not_the_canvas() -> None:
         return GameView(
             running=True,
             missing=(),
-            capabilities=Capabilities(hears_speech=True),
             round=RoundView(segments=((Point(0, 0), Point(1, 1)),), version=2),
             speech=SpeechView(True, None, partial),
             lines=LinesView(host="Go!"),
@@ -356,7 +352,6 @@ def test_a_banner_line_is_sent_when_it_appears() -> None:
         GameView(
             running=True,
             missing=("Agent: no key",),
-            capabilities=Capabilities(),
             round=RoundView(),
             speech=None,
         )
@@ -373,7 +368,7 @@ def test_a_banner_line_is_sent_when_it_appears() -> None:
 @pytest.mark.parametrize("hears", [False, True])
 def test_the_page_builds_over_a_degraded_controller(hears: bool) -> None:
     controller = GameController.degraded("config file 'x.json': bad")
-    controller.capabilities = Capabilities(hears_speech=hears)
+    controller.hears_speech = hears
 
     page = build_page(controller)
 
@@ -387,7 +382,7 @@ def test_the_page_builds_over_a_degraded_controller(hears: bool) -> None:
 def test_the_body_panel_is_drawn_only_with_a_body() -> None:
     controller = GameController.degraded("no session")
     without = build_page(controller)
-    controller.capabilities = Capabilities(body="reachy", speaks_aloud=True)
+    controller.body = "reachy"
     with_body = build_page(controller)
 
     def images(page: gr.Blocks) -> int:

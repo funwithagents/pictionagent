@@ -16,7 +16,7 @@ Where things live. This is a coarse, module-level map — for the full file inve
 | `tests/` | Fast, deterministic, no-network tests; mirrors the `src/pictionagent/` module structure |
 | `tests-e2e/` | Opt-in live tests that call real external services (not collected by default `pytest`) |
 | `.github/workflows/` | Continuous integration: the static gate and the fast tier on every pull request, the end-to-end tier on `main` — [specs/ci.md](specs/ci.md) |
-| `prompts/` | The default host character (`host.md`), the one part of the persona meant to be edited |
+| `prompts/` | The default host character (`host.md`), the persona file the configs name, the one part of the prompt meant to be edited |
 | `config.*.example.json` | The example configs, one per setup (the computer typed or spoken, the Reachy Mini): templates to copy to a git-ignored `*.local.json` |
 
 ### `src/pictionagent/` modules
@@ -26,15 +26,15 @@ Where things live. This is a coarse, module-level map — for the full file inve
 | Module | Role | Spec |
 |---|---|---|
 | `src/pictionagent/__init__.py` | Package glue (no concept of its own) | — |
-| `src/pictionagent/config.py` | The config file's loader: the sections and their owners, the rules across them, the `game` section, the body they describe | [configuration.md](specs/configuration.md) |
+| `src/pictionagent/config.py` | The config file's loaders (`from_dict`, `from_json`, `from_json_file`): the `game` section, a WICA Interaction config under `wica_interaction`, the robot's fallback on the computer | [configuration.md](specs/configuration.md) |
 | `src/pictionagent/app.py` | The `pictionagent --config` command | [app.md](specs/app.md) |
 | `src/pictionagent/drawer.py` | The World-free playback device: points and segments, pace then publish, graceful stop | [drawing.md](specs/drawing.md) |
 | `src/pictionagent/drawing_generator.py` | The World-free concept-to-points generator: generated image, the subject's outline, resampling | [drawing.md](specs/drawing.md) |
-| `src/pictionagent/world.py` | The game's World entries, the transient player utterance, the `game_phase` derivation | [world.md](specs/world.md) |
+| `src/pictionagent/world.py` | The game's World entries, declared as WICA Interaction `InputEntry` records, and the `game_phase` derivation | [world.md](specs/world.md) |
 | `src/pictionagent/commands.py` | Every game Command and the round-safety guards | [commands.md](specs/commands.md) |
-| `src/pictionagent/capabilities.py` | What a session can do, computed from what actually came up | [capabilities.md](specs/capabilities.md) |
-| `src/pictionagent/persona.py` | The system prompt assembled per session from the character and the packaged fragments (`persona/*.md`) | [persona.md](specs/persona.md), [game.md](specs/game.md) |
-| `src/pictionagent/controller.py` | The `GameController`: builds, starts and closes one session; the one object the page talks to | [session.md](specs/session.md), [page.md](specs/page.md) |
+| `src/pictionagent/capability.py` | `GameCapability`: the game as a WICA Interaction capability — its entries, Commands, guard, instructions, the producer that seeds the World and derives the phase, the board | [capability.md](specs/capability.md) |
+| `src/pictionagent/persona.py` | The game's section of the host's prompt, assembled from the packaged fragments (`persona/*.md`) by what the session holds; the text voice's section | [persona.md](specs/persona.md), [game.md](specs/game.md), [capability.md](specs/capability.md) |
+| `src/pictionagent/controller.py` | The `GameController`: builds WICA Interaction's `Session` from the config (the body and its fallback, the capabilities, the agent, the game, the page), starts and closes it; the one object the page talks to | [session.md](specs/session.md), [page.md](specs/page.md) |
 | `src/pictionagent/board.py` | The round as the page shows it: segments, category, phase, the reveal once resolved | [page.md](specs/page.md) |
 | `src/pictionagent/conversation.py` | How the game reads in WICA's transcript, the secret masked | [page.md](specs/page.md) |
 | `src/pictionagent/page.py` | The Gradio page: pure render functions over the controller's snapshot, and the thin Blocks that mount them and WICA's panels | [page.md](specs/page.md) |

@@ -32,7 +32,7 @@ pictionagent --config FILE [--host ADDR] [--port N]
 
 `main()` is one short composition:
 
-1. **Load** the config file.
+1. **Load** the config file, `PictionagentConfig.from_json_file` ([configuration.md](configuration.md)).
 2. **Build** the `GameController` from it. The body is entered here.
 3. **Build the page** over the controller.
 4. **Start** the controller.
@@ -51,13 +51,13 @@ Everything narrower (a key unset, an extra not installed, a robot that cannot be
 
 Three templates at the repository root, one per setup — two on the computer, one on the robot — safe to commit because they name keys by environment variable:
 
-| File | Sections | The game it gives |
+| File | Its `wica_interaction` section | The game it gives |
 |---|---|---|
-| `config.computer.example.json` | `wica`, `game` | The computer, typed: typed guesses, the host's lines on the page |
-| `config.computer-voice.example.json` | plus `asr`, `tts`, `audio_processing` | The computer, spoken: spoken guesses, a spoken host |
-| `config.reachy.example.json` | plus `asr`, `reachy` | The host in a Reachy Mini |
+| `config.computer.example.json` | the computer, nothing activated | The computer, typed: typed guesses, the host's lines on the page |
+| `config.computer-voice.example.json` | the computer with its `speaker` and `audio_processing`, a `speech` definition activated, and `hearing` | The computer, spoken: spoken guesses, a spoken host |
+| `config.reachy.example.json` | the robot, `speech`, `robot_control`, `people` and `tracking` activated, and `hearing` | The host in a Reachy Mini |
 
-A user copies one to a git-ignored `*.local.json` and adapts it. Each names `prompts/host.md`, the default character ([persona.md](persona.md)), relative to its own location.
+A user copies one to a git-ignored `*.local.json` and adapts it. Each names `prompts/host.md` as its `persona_file`, the default character ([persona.md](persona.md)), relative to its own location.
 
 The examples use the providers of WICA Interaction's own examples, so one machine setup serves both: the agent on Hugging Face (`openai/gpt-oss-120b` through Cerebras), speech recognition with `mlx-audio` (Parakeet, Apple silicon) behind the Silero voice-activity gate, the voice `phonon`. The `game` section names `WICA_HF_TOKEN` as its token variable, so one Hugging Face token serves the agent and the drawings.
 

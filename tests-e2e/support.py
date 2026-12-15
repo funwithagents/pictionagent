@@ -105,13 +105,16 @@ class Delivered:
 
 
 class InputLog:
-    """Every value written to one World entry, recorded by a listener: the utterance has a short
-    TTL, so its current value alone would miss what was delivered."""
+    """Every value written to some World entries, recorded by a listener on each that is
+    registered: what the players say has a short TTL, so the current value alone would miss what
+    was delivered."""
 
-    def __init__(self, world: World, key: str) -> None:
+    def __init__(self, world: World, *keys: str) -> None:
         self._cond = threading.Condition()
         self._delivered: list[Delivered] = []
-        world.add_listener(key, self._record)
+        for key in keys:
+            if world.is_registered(key):
+                world.add_listener(key, self._record)
 
     def _record(self, entry: WorldEntry) -> None:
         value = entry.current.value
@@ -143,6 +146,9 @@ class InputLog:
 
 # --- The run's record -----------------------------------------------------------------------------
 
+# What the players say reaches the host through these two inputs: `hearing`'s and the page's.
+PLAYER_INPUTS = ("speech_input", "typed_input")
+
 CHECKS_RUN = ("no_failed_reactions", "no_colliding_cancel")
 
 
@@ -151,7 +157,7 @@ def failed_checks(run: TestRun) -> list[Finding]:
     timeline = run.timeline()
     context = CheckContext(
         output_command_name=run.probe.output_command_name,
-        scenario_inputs=("player_utterance",),
+        scenario_inputs=PLAYER_INPUTS,
         origin=timeline[0].t if timeline else 0.0,
     )
     findings = [

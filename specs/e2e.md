@@ -38,9 +38,9 @@ The rounds are written once and played on each setup a config can produce:
 
 | Setup | Config | The player's line reaches the host by | Needs |
 |---|---|---|---|
-| **Computer, typed** | `wica`, `game` | `submit_utterance`, as the page's text box does | The LLM key |
-| **Computer, spoken** | plus `asr`, `tts`, `audio_processing` | Speech, through a virtual audio cable into the mic | The LLM and speech-recognition keys, the cable |
-| **Reachy** | plus `asr`, `reachy` | Speech, through the cable into the simulated robot's mic | The same, plus the MuJoCo simulator |
+| **Computer, typed** | the computer, nothing activated | `submit_utterance`, as the page's text box does | The LLM key |
+| **Computer, spoken** | the computer with `speech`, its audio processing, and `hearing` | Speech, through a virtual audio cable into the mic | The LLM and speech-recognition keys, the cable |
+| **Reachy** | the robot with its four capabilities, and `hearing` | Speech, through the cable into the simulated robot's mic | The same, plus the MuJoCo simulator |
 
 The typed setup has no device and one key, so it runs anywhere. The other two follow WICA Interaction's own end-to-end tier, on the same machine setup. On macOS the robot's simulator runs with its viewer (`REACHY_MINI_E2E_SIM_VIEWER=1`, an unlocked GUI session): a headless sim renders no camera there, so the robot could not see the player. Its rounds are marked `requires("camera", "props:face")` and skip, saying which, without them.
 
@@ -55,7 +55,7 @@ One fixed set, the one WICA Interaction's tier uses, so that a machine set up fo
 
 ### The configs
 
-One committed config per setup in `tests-e2e/configs/`. Each is loaded through `load_config`, so a config the app would refuse fails the tier at its first step. The fixture fills in what the run controls: the device names, and the robot's connection to the simulator.
+One committed config per setup in `tests-e2e/configs/`, in the app's shape (`game` and `wica_interaction`). Each is loaded through `PictionagentConfig.from_json_file`, so a config the app would refuse fails the tier at its first step. The fixture fills in what the run controls: the device names, and the robot's connection to the simulator.
 
 The `game` section is set for testing, with no test-only prompt:
 
@@ -113,7 +113,7 @@ Three scenarios, each on a freshly built controller, written once in `scenarios.
 
 **What is read from where.** Outcomes and the reveal are read through `snapshot()`, as the page reads them. The secret and the Commands issued are read from the World and the agent's events, which the page never does: the test is allowed to know more than the players.
 
-**In the spoken setups**, a scenario first asserts that the player's line reached `player_utterance` and then that the host acted on it, as two separate expectations. A recognition failure then shows up as one, and an LLM failure cannot hide it.
+**In the spoken setups**, a scenario first asserts that the player's line reached `speech_input` and then that the host acted on it, as two separate expectations. A recognition failure then shows up as one, and an LLM failure cannot hide it.
 
 **On the robot**, the player first steps in front of it: the harness's first portrait (`face_1`), about 0.65 m from the camera. The round starts only once the robot's `person_event` reports the arrival. Whether the host greets the player, follows them with its head or plays an emotion is its own choice, and is not asserted.
 
@@ -130,7 +130,7 @@ Three scenarios, each on a freshly built controller, written once in `scenarios.
 
 ### Evidence on failure
 
-A failed scenario writes what is needed to understand it: the conversation as the page would show it, every value written to `player_utterance`, the Commands issued with their results, and the final `snapshot()`.
+A failed scenario writes what is needed to understand it: the conversation as the page would show it, every line the players' inputs carried (`speech_input`, `typed_input`), the Commands issued with their results, and the final `snapshot()`.
 
 ### Layout
 

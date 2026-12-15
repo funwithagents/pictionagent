@@ -1,25 +1,27 @@
-"""The game's World (specs/world.md): its entries and which the model sees, the one transient
-input the players feed, and the ``game_phase`` derivation kept current by a listener.
+"""The game's World (specs/world.md): its entries and which the model sees, and the
+``game_phase`` derivation.
 
-This module touches only WICA's ``World``. The Commands that write these entries are
-``commands.py``; the session that registers all of this on a running agent is the controller.
+The entries are declared here as WICA Interaction's ``InputEntry`` records (``game_entries``); the
+game's capability carries them onto a running agent and runs the derivation's listener
+(capability.py). What the players say reaches the host through other capabilities' inputs:
+``hearing``'s ``speech_input`` and the page's ``typed_input``. The Commands that write these
+entries are ``commands.py``.
 """
 
 from __future__ import annotations
 
 import enum
-from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from PIL import Image
-from wica import Content, TextPart, World, WorldEntry
+from wica import Content, TextPart, World
+from wica_interaction.capability import InputEntry
 
 # --- The entry keys, spelt once ------------------------------------------------------------------
 
 CATEGORIES = "categories"
 SELECTED_CATEGORY = "selected_category"
 SECRET_ITEM = "secret_item"
-PLAYER_UTTERANCE = "player_utterance"
 GAME_PHASE = "game_phase"
 DRAWING_POINTS = "drawing_points"
 DRAWING_IMAGE = "drawing_image"
@@ -28,11 +30,6 @@ GRACE_STATUS = "grace_status"
 # When a running countdown ends: the page counts it down (specs/page.md, "The countdown").
 GRACE_ENDS_AT = "grace_ends_at"
 ROUND_OUTCOME = "round_outcome"
-
-# The utterance is transient: the step it triggers observes it, then it is cleared and omitted from
-# every later prompt, so a step woken by a Command completing never judges an old guess again.
-PLAYER_UTTERANCE_TTL = timedelta(seconds=2)
-
 
 # --- The state machine ----------------------------------------------------------------------------
 #
@@ -101,13 +98,6 @@ def _serialize_game_phase(
     value: GamePhase | None, previous: GamePhase | None
 ) -> Content:
     return [TextPart(PHASE_LINES[value if value is not None else GamePhase.IDLE])]
-
-
-def _serialize_player_utterance(value: str | None, previous: str | None) -> Content:
-    # None — nothing said yet, or the utterance expired — renders nothing: WICA omits the entry.
-    if value is None:
-        return []
-    return [TextPart(f'A player just said: "{value}"')]
 
 
 def _serialize_categories(
@@ -185,70 +175,52 @@ def current_phase(world: World) -> GamePhase:
     return derive_phase(*(world.get(key) for key in PHASE_INPUTS))
 
 
-# --- Setup, split around the World's start ------------------------------------------------------
+# --- The entries, declared -----------------------------------------------------------------------
 
 
-def register_world(world: World) -> None:
-    """Declare every entry and install the `game_phase` listener. No update: it runs before the
-    World starts (WICA allows `update()` only on a running World)."""
-    world.register(CATEGORIES, list, serialize_fn=_serialize_categories)
-    world.register(SELECTED_CATEGORY, str, serialize_fn=_serialize_selected_category)
-    world.register(SECRET_ITEM, str, serialize_fn=_serialize_secret_item)
-    # The one input: only it wakes the agent (the other wake is a Command's completion, WICA's own).
-    world.register(
-        PLAYER_UTTERANCE,
-        str,
-        serialize_fn=_serialize_player_utterance,
-        triggers_llm_call=True,
-        ttl=PLAYER_UTTERANCE_TTL,
+def game_entries() -> tuple[InputEntry, ...]:
+    """Every entry of the game, as the capability registers them. None triggers the agent: each is
+    written by its own Commands, or derived from them. The internal ones derive the phase, drive
+    playback and feed the reveal, and are never in the prompt."""
+    return (
+        InputEntry(CATEGORIES, list, serialize_fn=_serialize_categories),
+        InputEntry(SELECTED_CATEGORY, str, serialize_fn=_serialize_selected_category),
+        InputEntry(SECRET_ITEM, str, serialize_fn=_serialize_secret_item),
+        InputEntry(GAME_PHASE, GamePhase, serialize_fn=_serialize_game_phase),
+        InputEntry(
+            DRAWING_POINTS,
+            list,
+            serialize_fn=_serialize_internal,
+            include_in_prompt=False,
+        ),
+        InputEntry(
+            DRAWING_IMAGE,
+            Image.Image,
+            serialize_fn=_serialize_internal,
+            include_in_prompt=False,
+        ),
+        InputEntry(
+            DRAWING_STATUS,
+            DrawingStatus,
+            serialize_fn=_serialize_internal,
+            include_in_prompt=False,
+        ),
+        InputEntry(
+            GRACE_STATUS,
+            GraceStatus,
+            serialize_fn=_serialize_internal,
+            include_in_prompt=False,
+        ),
+        InputEntry(
+            GRACE_ENDS_AT,
+            datetime,
+            serialize_fn=_serialize_internal,
+            include_in_prompt=False,
+        ),
+        InputEntry(
+            ROUND_OUTCOME,
+            RoundOutcome,
+            serialize_fn=_serialize_internal,
+            include_in_prompt=False,
+        ),
     )
-    world.register(GAME_PHASE, GamePhase, serialize_fn=_serialize_game_phase)
-
-    # Internal: they derive the phase, drive playback and feed the reveal; never in the prompt.
-    world.register(
-        DRAWING_POINTS, list, serialize_fn=_serialize_internal, include_in_prompt=False
-    )
-    world.register(
-        DRAWING_IMAGE,
-        Image.Image,
-        serialize_fn=_serialize_internal,
-        include_in_prompt=False,
-    )
-    world.register(
-        DRAWING_STATUS,
-        DrawingStatus,
-        serialize_fn=_serialize_internal,
-        include_in_prompt=False,
-    )
-    world.register(
-        GRACE_STATUS,
-        GraceStatus,
-        serialize_fn=_serialize_internal,
-        include_in_prompt=False,
-    )
-    world.register(
-        GRACE_ENDS_AT,
-        datetime,
-        serialize_fn=_serialize_internal,
-        include_in_prompt=False,
-    )
-    world.register(
-        ROUND_OUTCOME,
-        RoundOutcome,
-        serialize_fn=_serialize_internal,
-        include_in_prompt=False,
-    )
-
-    def _recompute_phase(_entry: WorldEntry) -> None:
-        # `game_phase` neither triggers the agent nor is a phase input: no wake, no loop.
-        world.update(GAME_PHASE, current_phase(world))
-
-    for key in PHASE_INPUTS:
-        world.add_listener(key, _recompute_phase)
-
-
-def seed_world(world: World, *, categories: Sequence[str]) -> None:
-    """The initial values: the categories, and the phase (so it is never None). Runs after the
-    World starts."""
-    world.update(CATEGORIES, list(categories))
-    world.update(GAME_PHASE, current_phase(world))

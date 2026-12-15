@@ -3,21 +3,20 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import timedelta
 
 import pytest
 from PIL import Image
 from wica import TextPart, World
 
 from pictionagent import world as w
+from pictionagent.capability import GameProducer
 from pictionagent.world import (
     DrawingStatus,
     GamePhase,
     GraceStatus,
     RoundOutcome,
     derive_phase,
-    register_world,
-    seed_world,
+    game_entries,
 )
 from tests.conftest import CATEGORIES
 from tests.support import wait_for
@@ -124,45 +123,15 @@ def test_the_phase_reads_as_the_position_and_the_next_move(world: World) -> None
     assert "end_round" in line
 
 
-# --- The input ------------------------------------------------------------------------------------
+# --- No entry of the game wakes the agent --------------------------------------------------------
 
 
-def test_only_the_player_utterance_wakes_the_agent(world: World) -> None:
-    # The World is not a mapping: its keys are a list it returns.
-    keys = world.keys()
-    triggering = {key for key in keys if world.get_config(key).triggers_llm_call}
-
-    assert triggering == {w.PLAYER_UTTERANCE}
-
-
-def test_the_player_utterance_reads_as_said_and_is_omitted_when_unset(
-    world: World,
-) -> None:
-    assert rendered(world, w.PLAYER_UTTERANCE) == ""
-
-    world.update(w.PLAYER_UTTERANCE, "is it a cat?")
-
-    assert rendered(world, w.PLAYER_UTTERANCE) == 'A player just said: "is it a cat?"'
-
-
-def test_the_player_utterance_expires(
-    loop: asyncio.AbstractEventLoop, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(w, "PLAYER_UTTERANCE_TTL", timedelta(milliseconds=50))
-    game_world = World(loop)
-    register_world(game_world)
-    game_world.start()
-    try:
-        game_world.update(w.PLAYER_UTTERANCE, "is it a cat?")
-        assert game_world.get(w.PLAYER_UTTERANCE) == "is it a cat?"
-
-        wait_for(lambda: game_world.get(w.PLAYER_UTTERANCE) is None, timeout=1.0)
-    finally:
-        game_world.stop()
-
-
-def test_the_utterance_lasts_two_seconds_in_the_game(world: World) -> None:
-    assert world.get_config(w.PLAYER_UTTERANCE).ttl == timedelta(seconds=2)
+def test_no_entry_of_the_game_wakes_the_agent(world: World) -> None:
+    """What the players say reaches the host through `hearing` and the page; every entry of the
+    game is written by its own Commands, or derived from them (specs/world.md)."""
+    keys = world.keys()  # the World is not a mapping: its keys are a list it returns
+    assert not any(world.get_config(key).triggers_llm_call for key in keys)
+    assert {entry.key for entry in game_entries()} == set(keys)
 
 
 # --- What the model sees --------------------------------------------------------------------------
@@ -176,7 +145,6 @@ def test_the_model_sees_the_curated_entries_only(world: World) -> None:
         w.CATEGORIES,
         w.SELECTED_CATEGORY,
         w.SECRET_ITEM,
-        w.PLAYER_UTTERANCE,
         w.GAME_PHASE,
     }
 
@@ -239,11 +207,21 @@ def test_seeding_sets_the_categories_and_the_idle_phase(world: World) -> None:
 
 def test_seeding_with_other_categories(loop: asyncio.AbstractEventLoop) -> None:
     game_world = World(loop)
-    register_world(game_world)
+    for entry in game_entries():
+        game_world.register(
+            entry.key,
+            entry.type,
+            serialize_fn=entry.serialize_fn,
+            include_in_prompt=entry.include_in_prompt,
+        )
     game_world.start()
+    producer = GameProducer(game_world, None, ("Fruits",))
     try:
-        seed_world(game_world, categories=("Fruits",))
+        asyncio.run_coroutine_threadsafe(
+            producer.start(game_world.update), loop
+        ).result(5)
 
         assert game_world.get(w.CATEGORIES) == ["Fruits"]
+        assert game_world.get(w.GAME_PHASE) == GamePhase.IDLE
     finally:
         game_world.stop()
