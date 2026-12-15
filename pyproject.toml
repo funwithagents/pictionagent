@@ -75,7 +75,7 @@ dev = [
 pictionagent = { workspace = true }
 # The first-party sibling packages, from their GitHub repositories (specs/project.md). A
 # dependency's own `[tool.uv.sources]` is not inherited, so each is declared here.
-wica-interaction = { git = "https://github.com/funwithagents/wica-interaction", rev = "capability-as-package" }
+wica-interaction = { git = "https://github.com/funwithagents/wica-interaction", rev = "main" }
 wica = { git = "https://github.com/funwithagents/wica-framework", rev = "main" }
 asr-engine = { git = "https://github.com/funwithagents/asr-engine", rev = "main" }
 tts-engine = { git = "https://github.com/funwithagents/tts-engine", rev = "main" }

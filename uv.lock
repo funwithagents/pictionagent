@@ -3221,10 +3221,10 @@ requires-dist = [
     { name = "wica", extras = ["mistral"], marker = "extra == 'wica-mistral'", git = "https://github.com/funwithagents/wica-framework?rev=main" },
     { name = "wica", extras = ["openai"], marker = "extra == 'wica-openai'", git = "https://github.com/funwithagents/wica-framework?rev=main" },
     { name = "wica", extras = ["openai-compatible"], marker = "extra == 'wica-openai-compatible'", git = "https://github.com/funwithagents/wica-framework?rev=main" },
-    { name = "wica-interaction", git = "https://github.com/funwithagents/wica-interaction?rev=capability-as-package" },
-    { name = "wica-interaction", extras = ["audio-processing"], marker = "extra == 'audio-processing'", git = "https://github.com/funwithagents/wica-interaction?rev=capability-as-package" },
-    { name = "wica-interaction", extras = ["reachy"], marker = "extra == 'reachy'", git = "https://github.com/funwithagents/wica-interaction?rev=capability-as-package" },
-    { name = "wica-interaction", extras = ["reachy-sim"], marker = "extra == 'reachy-sim'", git = "https://github.com/funwithagents/wica-interaction?rev=capability-as-package" },
+    { name = "wica-interaction", git = "https://github.com/funwithagents/wica-interaction?rev=main" },
+    { name = "wica-interaction", extras = ["audio-processing"], marker = "extra == 'audio-processing'", git = "https://github.com/funwithagents/wica-interaction?rev=main" },
+    { name = "wica-interaction", extras = ["reachy"], marker = "extra == 'reachy'", git = "https://github.com/funwithagents/wica-interaction?rev=main" },
+    { name = "wica-interaction", extras = ["reachy-sim"], marker = "extra == 'reachy-sim'", git = "https://github.com/funwithagents/wica-interaction?rev=main" },
 ]
 provides-extras = ["audio-processing", "reachy", "reachy-sim", "wica-anthropic", "wica-huggingface-hub", "wica-openai", "wica-gemini", "wica-mistral", "wica-openai-compatible", "asr-deepgram", "asr-mistral", "asr-openai-compatible", "asr-mlx-audio", "asr-silero", "tts-elevenlabs", "tts-gradium", "tts-mistral", "tts-deepgram", "tts-gemini", "tts-cartesia", "tts-openai", "tts-openai-compatible", "tts-pocket", "tts-phonon", "tts-kokoro"]
 
@@ -5173,7 +5173,7 @@ openai-compatible = [
 [[package]]
 name = "wica-interaction"
 version = "0.1.0"
-source = { git = "https://github.com/funwithagents/wica-interaction?rev=capability-as-package#8f40de83a756ca2a0f7c73469d1934f339933c8b" }
+source = { git = "https://github.com/funwithagents/wica-interaction?rev=main#0b68d732ea578c0c18aeee0966a94151885cf224" }
 dependencies = [
     { name = "asr-engine" },
     { name = "gradio" },

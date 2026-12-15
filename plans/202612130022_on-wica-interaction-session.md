@@ -2,11 +2,11 @@
 
 **Status:** Done
 
-Implements `specs/capability.md` and the specs it updates (`configuration.md`, `persona.md`, `world.md`, `session.md`, `page.md`, `app.md`, `e2e.md`, `testing.md`): the game becomes one WICA Interaction capability, `GameCapability`, on WICA Interaction's `Session`, and the config file holds the `game` section next to a WICA Interaction config under `wica_interaction`. Pictionagent's own lifecycle, its capabilities record, its persona assembly for what other capabilities teach, and `player_utterance` go. The game, the drawing, the board and the page's layout do not change. WICA Interaction is pinned to the branch of its pull request #51 until it merges; then the pin goes back to `main`.
+Implements `specs/capability.md` and the specs it updates (`configuration.md`, `persona.md`, `world.md`, `session.md`, `page.md`, `app.md`, `e2e.md`, `testing.md`): the game becomes one WICA Interaction capability, `GameCapability`, on WICA Interaction's `Session`, and the config file holds the `game` section next to a WICA Interaction config under `wica_interaction`. Pictionagent's own lifecycle, its capabilities record, its persona assembly for what other capabilities teach, and `player_utterance` go. The game, the drawing, the board and the page's layout do not change. WICA Interaction was pinned to the branch of its pull request #51 until it merged; the pin is back on `main`.
 
 ## Scope
 
-- `pyproject.toml`, `uv.lock`: WICA Interaction at its `capability-as-package` branch (temporary), WICA at its `main`.
+- `pyproject.toml`, `uv.lock`: WICA Interaction and WICA at their `main` (WICA Interaction at its `capability-as-package` branch until its #51 merged).
 - `src/pictionagent/config.py`: `PictionagentConfig` (`game`, `wica_interaction`, `fallback`) with `from_dict`, `from_json`, `from_json_file`; the old sections, rules and `load_config` go.
 - `src/pictionagent/world.py`: `PLAYER_UTTERANCE` goes; `register_world` and `seed_world` become `game_entries()`, the listener and the seed moving to the capability's producer.
 - `src/pictionagent/capability.py`: new. `GameCapability`, `GameProducer`, `Setup`.
