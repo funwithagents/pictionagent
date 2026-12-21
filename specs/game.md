@@ -77,7 +77,7 @@ A round opens in two steps after the players' choice:
 1. **The players are answered at once.** The host records the category and tells the players what comes next, in a response of its own, without choosing its item yet. Issued together with the item, which was tried, the acknowledgement came late: that response is longer to write, was often written without its line and sent back by the guard ([commands.md](commands.md), "The drawing is announced"), and the players heard nothing for about three seconds after choosing. The host is also taught to write its line before its Commands: a model otherwise tends to issue the Command and speak only once it has its result, a step later.
 2. **One Command from the secret to the picture.** `draw_item` records the item, generates the drawing and plays it. Nothing wakes the host in between: after the item, the only wait is the generation itself (about two seconds, [drawing.md](drawing.md)), and no wake-up can be lost between the picture and its drawing.
 
-**The words fit in the generation.** Whatever needs saying about the round (watch the board, guess at any time) goes with the category, in step 1. With `draw_item` the host says a few words only ("Got one, here it comes!"), so that it has finished speaking when the first line appears, about two seconds later, with no code waiting on the voice. Starting the drawing in a step of its own, which was tried for the same purpose, cost a model call more and could leave a prepared drawing never started, when its wake-up reached the host in the middle of another step (WICA drops those).
+**The words fit in the generation.** Whatever needs saying about the round (watch the board, guess at any time) goes with the category, in step 1. With `draw_item` the host says a few words only ("Got one, here it comes!"), so that it has finished speaking when the first line appears, about two seconds later, with no code waiting on the voice. Starting the drawing in a step of its own, which was tried for the same purpose, cost a model call more and could leave a prepared drawing never started, when its wake-up reached the host in the middle of another step (WICA then dropped those; it now keeps them for one follow-up step).
 
 ### The game does not order the host's body
 
@@ -118,5 +118,5 @@ It names Commands and World entries exactly as [commands.md](commands.md) and [w
 ## Open questions
 
 - **Scoring and player identities.** `end_round`'s outcome is the hook a score would build on; with a robot that sees the players, who guessed could be tracked. Deferred.
-- **Guesses lost mid-step.** An utterance arriving while the host is reasoning is dropped by WICA. Accepted for v1; the reasoning steps are short. Worth revisiting if play shows it matters.
+- ~~**Guesses lost mid-step.**~~ Settled upstream: WICA keeps an utterance that arrives while the host is reasoning, and answers it in one follow-up step once the step in flight ends, unless it has lapsed meanwhile (its time-to-live, or a newer write).
 - **Tunable defaults.** The category list, the 15-second drawing and the 20-second grace are starting points to adjust as rounds are played.

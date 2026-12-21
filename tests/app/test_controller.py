@@ -157,7 +157,7 @@ def registered(session: Session) -> set[str]:
     """The names of the Commands the session's agent can issue."""
     assert session.controller.session is not None
     wica = session.controller.session.wica
-    assert wica is not None
+    assert wica is not None and wica.agent is not None
     return set(wica.agent.commands)
 
 
@@ -787,7 +787,7 @@ def test_not_even_a_computer_still_plays_by_typing(
         assert "computer: no audio" in controller.missing
         assert controller.session is not None
         wica = controller.session.wica
-        assert wica is not None
+        assert wica is not None and wica.agent is not None
         assert wica.agent.output_command_name == "say"
     finally:
         controller.close()

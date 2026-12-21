@@ -82,7 +82,7 @@ Plus the cross-cutting [project.md](project.md) (tooling, dependencies, extras) 
 - **The computer or a robot, from one config.** The computer, with or without a voice, or a robot (a Reachy Mini); speech in or typing. A right guess is celebrated with the body's own expressions, as its part of the persona teaches ([celebrate.md](celebrate.md)).
 - **The canvas is the only drawing surface.** The drawing engine is written so a physical arm can draw the same segments later; none is built.
 - **No scoring, no player identities.** A round is guessed, revealed or cancelled; who guessed is not tracked.
-- **A guess said while the host is reasoning is lost.** WICA runs one reasoning call at a time and drops inputs arriving mid-step; there is no barge-in. Accepted for v1.
+- **A guess said while the host is reasoning waits.** WICA runs one reasoning call at a time; what arrives mid-step is kept and answered in one follow-up step once that step ends. There is no barge-in.
 - **No hand signs, no latency view.** `hearing` brings WICA Interaction's dictation Commands, unused by the game.
 - **Nothing persists.** The World starts empty each session.
 

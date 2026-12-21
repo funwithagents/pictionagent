@@ -304,7 +304,8 @@ def _voice_busy(wica: Wica) -> VoiceBusy:
     agent names it now, still `running` in the World."""
 
     def busy() -> bool:
-        name = wica.agent.output_command_name
+        agent = wica.agent
+        name = agent.output_command_name if agent is not None else None
         if name is None:
             return False
         world = wica.world
