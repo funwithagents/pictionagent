@@ -1,0 +1,93 @@
+{
+  "game": {
+    "categories": [
+      "Animals"
+    ],
+    "grace_seconds": 3,
+    "segment_delay_ms": 1250
+  },
+  "wica_interaction": {
+    "persona_file": "../../prompts/host.md",
+    "wica": {
+      "agent": {
+        "provider": "anthropic",
+        "model": "claude-haiku-5-5",
+        "api_key_env": "WICA_ANTHROPIC_API_KEY"
+      }
+    },
+    "embodiments": {
+      "nao": {
+        "type": "naoqi",
+        "persona_file": "../../prompts/naoqi.md",
+        "config": {
+          "bridge": {
+            "backend": "sim",
+            "sim": {
+              "spawn": "never",
+              "config": {
+                "naoqi": {
+                  "version": "2.8"
+                }
+              }
+            },
+            "streams": {
+              "audio": {
+                "enabled": true
+              },
+              "cameras": {
+                "top": {
+                  "enabled": true
+                }
+              }
+            },
+            "perception": {
+              "people": {
+                "enabled": true
+              }
+            },
+            "state": {
+              "restore_at_stop": false
+            }
+          },
+          "voice": {
+            "language": "English"
+          },
+          "microphone": {
+            "while_speaking": false,
+            "resume_after_s": 0.5
+          }
+        }
+      }
+    },
+    "capabilities": {
+      "hearing": {
+        "type": "hearing",
+        "config": {
+          "module": {
+            "type": "deepgram-v2",
+            "api_key_env": "DEEPGRAM_API_KEY",
+            "model": "flux-general-en"
+          }
+        }
+      }
+    },
+    "activated": {
+      "embodiment": {
+        "name": "nao",
+        "devices": [
+          "microphone",
+          "camera"
+        ],
+        "capabilities": [
+          "speech",
+          "robot_control",
+          "people",
+          "tracking"
+        ]
+      },
+      "capabilities": [
+        "hearing"
+      ]
+    }
+  }
+}

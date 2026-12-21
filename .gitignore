@@ -26,3 +26,6 @@ dist/
 
 # Local notes and analyses, not part of the project
 analysis/
+
+# MuJoCo writes its warnings to the working directory (the simulators' viewer).
+MUJOCO_LOG.TXT

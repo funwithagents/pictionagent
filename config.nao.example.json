@@ -1,0 +1,131 @@
+{
+  "game": {
+    "categories": [
+      "Animals",
+      "Monuments",
+      "Vehicles"
+    ],
+    "grace_seconds": 20,
+    "hf_token_env": "WICA_HF_TOKEN"
+  },
+  "wica_interaction": {
+    "persona_file": "prompts/host.md",
+    "wica": {
+      "agent": {
+        "provider": "huggingface-hub",
+        "model": "openai/gpt-oss-120b",
+        "hf_provider": "cerebras",
+        "api_key_env": "WICA_HF_TOKEN",
+        "context_window": 128000,
+        "history_budget": 0.5
+      }
+    },
+    "embodiments": {
+      "nao": {
+        "type": "naoqi",
+        "persona_file": "prompts/naoqi.md",
+        "config": {
+          "bridge": {
+            "backend": "sim",
+            "streams": {
+              "audio": {
+                "enabled": true,
+                "channel": "front"
+              },
+              "cameras": {
+                "top": {
+                  "enabled": true,
+                  "resolution": "qvga",
+                  "fps": 10
+                }
+              }
+            },
+            "perception": {
+              "people": {
+                "enabled": true
+              }
+            },
+            "state": {
+              "awareness": {
+                "enabled": false,
+                "engagement_mode": "SemiEngaged",
+                "tracking_mode": "Head"
+              },
+              "restore_at_stop": false
+            },
+            "exclusive": {
+              "kinds": [
+                "app"
+              ]
+            },
+            "sim": {
+              "spawn": "auto",
+              "config": {
+                "naoqi": {
+                  "version": "2.8"
+                },
+                "audio_input": {
+                  "source": "mic"
+                },
+                "video_input": {
+                  "top": {
+                    "source": "webcam"
+                  },
+                  "bottom": {
+                    "source": "render"
+                  }
+                },
+                "viewer": {
+                  "headless": false,
+                  "cameras_display": true,
+                  "people_display": true
+                }
+              }
+            }
+          },
+          "voice": {
+            "language": "English"
+          },
+          "microphone": {
+            "while_speaking": false,
+            "resume_after_s": 0.5
+          }
+        }
+      }
+    },
+    "capabilities": {
+      "hearing": {
+        "type": "hearing",
+        "config": {
+          "module": {
+            "type": "mlx-audio",
+            "model": "mlx-community/parakeet-tdt-0.6b-v3",
+            "interim_interval_s": 0.5
+          },
+          "vad": {
+            "type": "silero",
+            "min_silence_duration_ms": 300
+          }
+        }
+      }
+    },
+    "activated": {
+      "embodiment": {
+        "name": "nao",
+        "devices": [
+          "microphone",
+          "camera"
+        ],
+        "capabilities": [
+          "speech",
+          "robot_control",
+          "people",
+          "tracking"
+        ]
+      },
+      "capabilities": [
+        "hearing"
+      ]
+    }
+  }
+}

@@ -16,8 +16,8 @@ Where things live. This is a coarse, module-level map — for the full file inve
 | `tests/` | Fast, deterministic, no-network tests; mirrors the `src/pictionagent/` module structure, subpackages included; `test_layout.py` checks the import rules, `test_project_map.py` this map and the spec frontmatter |
 | `tests-e2e/` | Opt-in live tests that call real external services (not collected by default `pytest`) |
 | `.github/workflows/` | Continuous integration: the static gate and the fast tier on every pull request, the end-to-end tier on `main` — [specs/ci.md](specs/ci.md) |
-| `prompts/` | The default host character (`host.md`), the persona file the configs name, the one part of the prompt meant to be edited; and each robot's part of the persona (`reachy.md`), named by its body's definition, saying how that body hosts the game and celebrates a right guess |
-| `config.*.example.json` | The example configs, one per setup (the computer typed or spoken, the Reachy Mini): templates to copy to a git-ignored `*.local.json` |
+| `prompts/` | The default host character (`host.md`), the persona file the configs name, the one part of the prompt meant to be edited; and each robot's part of the persona (`reachy.md`, `naoqi.md`), named by its body's definition, saying how that body hosts the game and celebrates a right guess |
+| `config.*.example.json` | The example configs, one per setup (the computer typed or spoken, the Reachy Mini, the Nao): templates to copy to a git-ignored `*.local.json` |
 
 ### `src/pictionagent/` modules
 
@@ -85,12 +85,13 @@ The mapping is **many-to-many**: a file can be governed by several specs, so the
 
 Some tests call real external services over the network. They live in `tests-e2e/`, a directory separate from `tests/`, so the default `uv run pytest` never runs them — no network access or credentials are needed for the normal dev loop. Run them explicitly, and only when you actually want to verify against a live service. Tests that lack their required credentials should **skip**, not fail, so the tier is safe to run with only the keys you happen to have.
 
-The tier plays real rounds on three setups (specs/e2e.md):
+The tier plays real rounds on four setups (specs/e2e.md):
 
 ```
 uv run pytest tests-e2e/test_computer_typed.py                         # WICA_ANTHROPIC_API_KEY
 WICA_E2E_MIC_DEVICE="BlackHole 2ch" uv run pytest tests-e2e/test_computer_spoken.py   # + DEEPGRAM_API_KEY, a virtual audio cable
 PICTIONAGENT_E2E_REACHY=1 REACHY_MINI_E2E_SIM_VIEWER=1 WICA_E2E_MIC_DEVICE="BlackHole 2ch" uv run pytest tests-e2e/test_reachy.py   # + the MuJoCo simulator
+PICTIONAGENT_E2E_NAOQI=1 NAOQI_E2E_SIM_VERSION=2.8 uv run pytest tests-e2e/test_nao.py   # + Docker and naoqi-sim's images; no cable
 uv run pytest tests-e2e/test_drawing_live.py                           # PICTIONAGENT_HF_TOKEN
 ```
 

@@ -18,7 +18,7 @@ tests:
 
 # Persona
 
-**Status:** Updated
+**Status:** Implemented
 
 ## Purpose
 

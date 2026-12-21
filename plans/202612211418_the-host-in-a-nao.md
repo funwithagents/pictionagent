@@ -1,6 +1,6 @@
 # The host in a Nao: its config, its part of the persona, its live rounds
 
-**Status:** Todo
+**Status:** Done
 
 Implements the Nao in `specs/app.md` ("The example configs"), `specs/persona.md` ("The body's part"), `specs/celebrate.md`, `specs/project.md` (extras, sources, the two overrides), `specs/e2e.md` (the Nao setup) and `specs/ci.md` (`e2e-nao`). After the robot-agnostic app ([202612211409_robot-agnostic-app.md](202612211409_robot-agnostic-app.md)), the Nao needs no code: a config, its part of the persona, the extras that install its body, and a live tier that plays it. Not in this plan: the Pepper (its body part would hold, but it needs waking before it sees anyone, untested here), `touch`.
 
@@ -14,6 +14,8 @@ Implements the Nao in `specs/app.md` ("The example configs"), `specs/persona.md`
 - `tests-e2e/player.py`: `SimPlayer`, the player's voice synthesized and played into the sim's fake microphone.
 - `.github/workflows/ci.yml`: `e2e-nao`, WICA Interaction's `e2e-naoqi` for 2.8.
 - `README.md`, `AGENTS.md`: the Nao setup, its live command.
+- `.gitignore`: `MUJOCO_LOG.TXT`, which the simulators' viewer writes where the live tier runs, as WICA Interaction ignores it.
+- `tests/app/test_main.py`, `tests/app/test_config.py`: the Nao's configs among the committed ones; a robot's example names a body part that exists, the computer's none.
 
 ## Steps
 

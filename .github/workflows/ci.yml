@@ -3,7 +3,7 @@
 # The static gate and the fast tier on GitHub's hosted runners, on every pull request and push to
 # main: `check` (lint, format, types) on Linux, and `fast-tier` on Linux x86_64, macOS on Apple
 # silicon and Windows x86_64, since the fast tier needs no device, no network and no key. The
-# end-to-end tier's three setups (specs/e2e.md) run on Linux, one job each, with the provider keys
+# end-to-end tier's four setups (specs/e2e.md) run on Linux, one job each, with the provider keys
 # as secrets: on pushes to main and by hand (any branch), not on pull requests, since each run pays
 # the LLM (and, spoken, the ASR).
 
@@ -264,5 +264,115 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: e2e-reachy-evidence
+          path: ${{ runner.temp }}/e2e
+          if-no-files-found: ignore
+
+  e2e-nao:
+    name: e2e (nao)
+    # The three rounds on a Nao v6 (NAOqi 2.8) in a headless naoqi-sim, Aldebaran's NAOqi in
+    # Docker, which naoqi-bridge's harness starts; the player a face prop in front of it, and a
+    # voice played into the sim's own microphone, so no cable. WICA Interaction's `e2e-naoqi` is
+    # the model, images included. Not a required check yet.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      WICA_ANTHROPIC_API_KEY: ${{ secrets.WICA_ANTHROPIC_API_KEY }}
+      DEEPGRAM_API_KEY: ${{ secrets.DEEPGRAM_API_KEY }}
+      WICA_E2E_FAIL_ON_MISSING: '1'
+      # The Nao's rounds are opted in (tests-e2e/conftest.py); the job's sim is its own. Asked for
+      # by name: a sim that cannot start, or comes up without what the rounds use, fails the job.
+      PICTIONAGENT_E2E_NAOQI: '1'
+      NAOQI_E2E_TARGET: sim
+      NAOQI_E2E_SIM_VERSION: '2.8'
+      NAOQI_E2E_REQUIRED_CAPS: sim,audio_inject,camera,face_props
+    steps:
+      # The 2.8 image and its `docker save` archive take about 13 GB: drop the toolchains the
+      # project never uses.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/checkout@v7
+      - name: System packages (the app's; Mesa's EGL for the sim's camera)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends -o Acquire::http::Timeout=30 -o Acquire::Retries=3 $APT_PACKAGES libegl1 libgl1-mesa-dri
+      - name: Cache key (the packages built from source)
+        shell: bash
+        run: grep -A3 -E "$SOURCE_BUILDS" uv.lock > .ci-source-builds
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: .ci-source-builds
+      - name: Model cache (the phonon voices)
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: hf-e2e-nao-${{ runner.os }}-${{ hashFiles('uv.lock') }}
+          restore-keys: hf-e2e-nao-${{ runner.os }}-
+      - name: Sync (the dev group, both simulators in it, against the lock)
+        run: uv sync --locked
+      # naoqi-sim's image data and its record of the verified images, at a path the cache knows.
+      - name: Image data folder
+        run: echo "NAOQI_SIM_IMAGE_DATA=$RUNNER_TEMP/image-data" >> "$GITHUB_ENV"
+      # What naoqi-sim compares to the image labels (its version, the digest of its container
+      # recipes) and its suite pins: the key changes exactly when a start would find the images
+      # outdated.
+      - name: Image cache key
+        id: key
+        run: |
+          stamp=$(uv run python -c "import hashlib, pathlib; from naoqi_sim import docker_images as d, suite; print(f'{d.naoqi_sim_version()}-{d.recipes_digest()}-{hashlib.sha256(pathlib.Path(suite.__file__).read_bytes()).hexdigest()[:16]}')")
+          echo "key=naoqi-$NAOQI_E2E_SIM_VERSION-$stamp" >> "$GITHUB_OUTPUT"
+      # The images contain Aldebaran's software: this repository's cache only, never a registry or
+      # an artifact. The downloads are never cached.
+      - name: Images (restore)
+        id: images
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ runner.temp }}/images.tar
+            ${{ runner.temp }}/image-data/images.json
+          key: ${{ steps.key.outputs.key }}
+      - name: Load the cached images
+        if: steps.images.outputs.cache-hit == 'true'
+        run: |
+          docker load -i "$RUNNER_TEMP/images.tar"
+          rm "$RUNNER_TEMP/images.tar"
+      - name: Fetch, build and verify the images (naoqi-sim fetch-and-build-images)
+        if: steps.images.outputs.cache-hit != 'true'
+        run: |
+          uv run naoqi-sim fetch-and-build-images --naoqi "$NAOQI_E2E_SIM_VERSION"
+          images=$(uv run python -c "import os; from naoqi_sim.docker_images import IMAGES; print(' '.join(IMAGES[os.environ['NAOQI_E2E_SIM_VERSION']].tags))")
+          docker save -o "$RUNNER_TEMP/images.tar" $images
+          rm -rf "$NAOQI_SIM_IMAGE_DATA/$NAOQI_E2E_SIM_VERSION"
+      # Saved right after the build, so a failing run doesn't build again next time.
+      - name: Images (save)
+        if: steps.images.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ runner.temp }}/images.tar
+            ${{ runner.temp }}/image-data/images.json
+          key: ${{ steps.key.outputs.key }}
+      - name: Drop the saved archive
+        if: steps.images.outputs.cache-hit != 'true'
+        run: rm -f "$RUNNER_TEMP/images.tar"
+      - name: End-to-end, nao
+        run: uv run pytest tests-e2e/test_nao.py -v -rs -o log_cli=true --log-cli-level=WARNING --basetemp=${{ runner.temp }}/e2e
+      - name: Container logs
+        if: failure()
+        run: |
+          for c in $(docker ps -a --filter name=naoqi-sim- --format '{{.Names}}'); do
+            echo "::group::$c"
+            docker logs --tail 300 "$c" 2>&1
+            echo "::endgroup::"
+          done
+      - name: Evidence
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-nao-evidence
           path: ${{ runner.temp }}/e2e
           if-no-files-found: ignore
