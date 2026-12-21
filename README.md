@@ -2,13 +2,14 @@
 
 A draw-and-guess game hosted by an AI agent. The players pick a category; the host secretly picks something in it, draws it line by line, judges the guesses, and runs the rounds from start to finish.
 
-The same game runs in three setups, chosen by what the config file activates:
+The same game runs in four setups, chosen by what the config file activates:
 
 | Setup | What it is | Example config |
 |---|---|---|
 | **Computer, typed** | Type your guesses; read the host's lines on the page | `config.computer.example.json` |
 | **Computer, spoken** | Speak your guesses; the host talks back through the speakers | `config.computer-voice.example.json` |
 | **Reachy Mini** | The host is a Reachy Mini robot (or its simulator): it talks, moves and sees you | `config.reachy.example.json` |
+| **Nao** | The host is a Nao (or its simulator, naoqi-sim, in Docker): it talks, moves and sees you | `config.nao.example.json` |
 
 The page opens on the **Game** tab: the drawing as large as the window, and once the round is over, the picture it was traced from beside it. The **Control** tab holds the conversation with the host, the robot's view and the debug panels (which show the secret).
 
@@ -22,7 +23,7 @@ It is built on [WICA](https://github.com/funwithagents/wica-framework), and on [
 uv sync --dev
 ```
 
-The dev group installs everything the example configs use. To install only what one setup needs, pick the extras: `audio-processing` for the computer's echo cancellation, `reachy` (and `reachy-sim` for the simulator) for the robot, plus one extra per provider your config names (`wica-huggingface-hub`, `asr-mlx-audio`, `asr-silero`, `tts-phonon`…).
+The dev group installs everything the example configs use. To install only what one setup needs, pick the extras: `audio-processing` for the computer's echo cancellation, `reachy` (and `reachy-sim` for the simulator) for the Reachy Mini, `naoqi` (and `naoqi-sim` for its simulator) for a Nao, plus one extra per provider your config names (`wica-huggingface-hub`, `asr-mlx-audio`, `asr-silero`, `tts-phonon`…).
 
 ## Configure
 
@@ -38,7 +39,9 @@ Keys are never written in the file: each block names the environment variable ho
 
 The host's character is `prompts/host.md`: edit it, or point `wica_interaction.persona_file` at another file, to change who the host is.
 
-A robot also has its own part of the persona, named by its body's definition (`"persona_file"` next to its `type`): `prompts/reachy.md` says what the body is and how it celebrates a right guess with its own emotions. Another robot gets a file of its own; the app has no code for any one body.
+A robot also has its own part of the persona, named by its body's definition (`"persona_file"` next to its `type`): `prompts/reachy.md` says what the body is and how it celebrates a right guess with its own emotions, `prompts/naoqi.md` the same for a Nao with its reactions. Another robot gets a file of its own; the app has no code for any one body.
+
+The Nao example runs a simulated Nao v6 in naoqi-sim, which needs Docker and the simulator's images (`uv run naoqi-sim fetch-and-build-images --naoqi 2.8`, once); it hears your microphone and sees you through your webcam. For a real Nao, set its bridge's `backend` to `"real"` and `robot.ip` to its address.
 
 ## Play
 

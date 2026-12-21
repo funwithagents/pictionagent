@@ -9,6 +9,10 @@
 # The robot's setup runs on the MuJoCo simulator through reachy-mini-bridge's pytest plugin. The
 # plugin is loaded, and the sim spawned or borrowed, only when the run opts in with
 # PICTIONAGENT_E2E_REACHY=1: a simulator is a shared resource on a developer's machine.
+#
+# The Nao's setup runs on naoqi-sim, Aldebaran's NAOqi in Docker, which naoqi-bridge's harness
+# starts once per run (NAOQI_E2E_SIM_VERSION: 2.1, the default, or 2.8 for a Nao), opted in with
+# PICTIONAGENT_E2E_NAOQI=1. The player's voice is played into the sim's own microphone.
 
 from __future__ import annotations
 
@@ -21,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from player import Player, SpokenPlayer, TypedPlayer
+from player import Player, SimPlayer, SpokenPlayer, TypedPlayer
 from scenarios import E2E
 from support import (
     PLAYER_INPUTS,
@@ -40,6 +44,7 @@ from pictionagent.app.controller import GameController
 
 CONFIGS = Path(__file__).resolve().parent / "configs"
 REACHY_OPT_IN = "PICTIONAGENT_E2E_REACHY"
+NAOQI_OPT_IN = "PICTIONAGENT_E2E_NAOQI"
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -287,3 +292,89 @@ def reachy(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[E2E]:
         )
     finally:
         scene.clear()
+
+
+# --- The Nao, on naoqi-sim ------------------------------------------------------------------------
+
+# Where the player stands in front of a Nao (x ahead, y left, z up; metres, in the robot's frame):
+# a face prop NAOqi's own perception detects, where the Nao's camera looks whether it crouches or
+# stands (WICA Interaction's live tier measured it).
+NAO_PLAYER_POSITION = (1.0, 0.0, 0.45)
+
+
+def _nao_arrival(props: Any) -> Callable[[E2E], None]:
+    """The player stepping in front of the Nao: a face prop spawned, then the arrival checked to
+    reach the World (the robot's `person_event`) before anyone speaks."""
+
+    def arrive(e2e: E2E) -> None:
+        world = e2e.controller.world
+        assert world is not None
+        assert world.is_registered("person_event"), "the robot does not see people"
+        seen = InputLog(world, "person_event")
+        started = time.monotonic()
+        props.spawn("face", NAO_PLAYER_POSITION, frame="robot")
+        arrived = seen.wait_for(
+            lambda value: any(getattr(c, "kind", None) == "arrived" for c in value),
+            within=SEEN_S,
+            after=started,
+        )
+        assert arrived is not None, (
+            f"the robot never saw the player arrive: {seen.delivered()}"
+        )
+        e2e.run.note(f"the player arrived: {arrived!r}")
+
+    return arrive
+
+
+@pytest.fixture(scope="session")
+def naoqi_target() -> Iterator[Any]:
+    """The run's naoqi-sim, from naoqi-bridge's harness: started once, owned by the session, and
+    probed for what it can do. Without Docker, its images or the `naoqi-sim` extra, the rounds
+    skip, saying why."""
+    if os.environ.get(NAOQI_OPT_IN) != "1":
+        pytest.skip(f"the Nao setup runs on naoqi-sim: set {NAOQI_OPT_IN}=1 to run it")
+    from naoqi_bridge.testing.target import live_settings, open_target
+
+    with open_target(live_settings()) as target:
+        yield target
+
+
+@pytest.fixture
+def nao(
+    request: pytest.FixtureRequest, naoqi_target: Any, tmp_path: Path
+) -> Iterator[E2E]:
+    """The Nao setup on the run's naoqi-sim, borrowed by the app's own bridge: the player's voice
+    played into the sim's microphone, a face prop as the player in front of it."""
+    require_env("WICA_ANTHROPIC_API_KEY")
+    require_env("DEEPGRAM_API_KEY")
+    from naoqi_bridge.testing import live_bridge_dict, requires_caps
+
+    requires_caps(naoqi_target, "sim", "audio_inject", "camera", "face_props")
+    if naoqi_target.robot != "nao":
+        missing(
+            f"the Nao's rounds need a Nao, and this sim runs a {naoqi_target.robot}"
+        )
+    sim = naoqi_target.sim
+    assert sim is not None  # audio_inject: the session's own sim
+    # What the file activates, the bridge's config runs: the microphone, the top camera, people.
+    bridge = live_bridge_dict(
+        {"audio": {"enabled": True}, "cameras": {"top": {"enabled": True}}}
+    )
+    bridge["perception"] = {"people": {"enabled": True}}
+    bridge["state"] = {"restore_at_stop": False}
+    path = _fill(
+        "nao.json",
+        {"wica_interaction.embodiments.nao.config.bridge": bridge},
+        tmp_path / "config.json",
+    )
+    sim.props.clear()
+    try:
+        yield from _running(
+            request,
+            path,
+            lambda _controller: SimPlayer(sim.fake_audio),
+            tmp_path,
+            arrive=_nao_arrival(sim.props),
+        )
+    finally:
+        sim.props.clear()

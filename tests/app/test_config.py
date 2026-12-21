@@ -225,9 +225,11 @@ def test_a_problem_in_the_game_section_names_the_file(tmp_path: Path) -> None:
         "config.computer.example.json",
         "config.computer-voice.example.json",
         "config.reachy.example.json",
+        "config.nao.example.json",
         "tests-e2e/configs/computer-typed.json",
         "tests-e2e/configs/computer-spoken.json",
         "tests-e2e/configs/reachy.json",
+        "tests-e2e/configs/nao.json",
     ],
 )
 def test_each_committed_config_loads(path: str) -> None:
@@ -235,4 +237,7 @@ def test_each_committed_config_loads(path: str) -> None:
 
     assert config.wica_interaction.persona_file is not None
     assert Path(config.wica_interaction.persona_file).exists()
-    assert (config.fallback is not None) == (_kind(config.wica_interaction) == "reachy")
+    # Every robot falls back on the computer; the computer has nothing to fall back on.
+    assert (config.fallback is not None) == (
+        _kind(config.wica_interaction) != "computer"
+    )

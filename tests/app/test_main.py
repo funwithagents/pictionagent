@@ -16,10 +16,11 @@ REPO = Path(__file__).resolve().parents[2]
 EXAMPLES = sorted(REPO.glob("config.*.example.json"))
 
 
-def test_there_are_three_examples() -> None:
+def test_there_are_four_examples() -> None:
     assert [path.name for path in EXAMPLES] == [
         "config.computer-voice.example.json",
         "config.computer.example.json",
+        "config.nao.example.json",
         "config.reachy.example.json",
     ]
 
@@ -31,6 +32,12 @@ def test_every_example_loads_and_names_a_character_that_exists(path: Path) -> No
     persona = config.wica_interaction.persona_file
     assert persona is not None
     assert Path(persona).is_file()
+    # A robot's definition names its part of the persona, and it exists; the computer has none.
+    parts = [b.persona_file for b in config.wica_interaction.bodies.values()]
+    if config.fallback is not None:  # a robot
+        assert parts and all(p is not None and Path(p).is_file() for p in parts)
+    else:
+        assert all(p is None for p in parts)
 
 
 class FakeController:

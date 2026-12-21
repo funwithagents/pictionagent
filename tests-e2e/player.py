@@ -4,10 +4,14 @@ right or a wrong guess when the scenario chooses."""
 
 from __future__ import annotations
 
+import asyncio
 import subprocess
 import sys
+import time
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
+
+import numpy as np
 
 from pictionagent.app.controller import GameController
 from pictionagent.capabilities.game import world as w
@@ -98,3 +102,51 @@ class SpokenPlayer:
             self._room.wait(10.0)
         except subprocess.TimeoutExpired:
             self._room.kill()
+
+
+class SimPlayer:
+    """Speaks into a naoqi-sim's microphones: each line synthesized here with the player's voice and
+    played through the sim's fake audio source (`sim.fake_audio`), with no cable and no room. The
+    sim's microphone also hears the robot's own voice, as a Nao's does."""
+
+    spoken = True
+    RATE = 48000  # what the sim's fake source takes
+
+    def __init__(self, fake_audio: Any) -> None:
+        self._fake_audio = fake_audio
+        self.said: list[str] = []
+
+    def say(self, text: str) -> None:
+        """Play *text* into the robot's microphones; returns once it has been played."""
+        samples = asyncio.run(self._synthesize(text))
+        self.said.append(text)
+        self._fake_audio.play(samples, self.RATE)
+        time.sleep(len(samples) / self.RATE + 0.1)
+
+    async def _synthesize(self, text: str) -> np.ndarray:
+        from tts_engine.config import TTSEngineConfig
+        from tts_engine.engine import TTSEngine
+
+        chunks: list[bytes] = []
+
+        class Sink:
+            def feed(self, chunk: bytes) -> None:
+                chunks.append(chunk)
+
+            def drain(self) -> None:
+                pass
+
+        config = TTSEngineConfig.from_dict(
+            {"module": {"type": "phonon", "voice": PLAYER_VOICE}}
+        )
+        async with TTSEngine(config, sink=Sink()) as engine:
+            rate = engine.sample_rate
+            await engine.say(text)
+        voice = np.frombuffer(b"".join(chunks), np.int16).astype(np.float64)
+        # To the sim's rate, by linear interpolation: plenty for a recogniser.
+        n = round(len(voice) * self.RATE / rate)
+        at = np.arange(n) * rate / self.RATE
+        return np.interp(at, np.arange(len(voice)), voice).astype(np.int16)
+
+    def close(self) -> None:
+        pass

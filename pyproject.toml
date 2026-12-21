@@ -28,6 +28,9 @@ dependencies = [
 audio-processing = ["wica-interaction[audio-processing]"]
 reachy = ["wica-interaction[reachy]"]
 reachy-sim = ["wica-interaction[reachy-sim]"]
+# A NAOqi robot (a Nao or a Pepper), and naoqi-sim, the simulator its `sim` backend runs in Docker.
+naoqi = ["wica-interaction[naoqi]"]
+naoqi-sim = ["wica-interaction[naoqi-sim]"]
 wica-anthropic = ["wica[anthropic]"]
 wica-huggingface-hub = ["wica[huggingface-hub]"]
 wica-openai = ["wica[openai]"]
@@ -63,11 +66,11 @@ dev = [
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
-    # What the example configs and the test tiers run: both bodies, the simulator, the agent
+    # What the example configs and the test tiers run: every body, the simulators, the agent
     # providers of the examples (Hugging Face) and of the end-to-end tier (Anthropic), their
     # recognisers (mlx-audio, Apple silicon only: elsewhere its extra installs nothing; Deepgram)
     # and the voice.
-    "pictionagent[audio-processing,reachy,reachy-sim]",
+    "pictionagent[audio-processing,reachy,reachy-sim,naoqi,naoqi-sim]",
     "pictionagent[wica-anthropic,wica-huggingface-hub,asr-deepgram,asr-mlx-audio,asr-silero,tts-phonon]",
 ]
 
@@ -81,6 +84,7 @@ asr-engine = { git = "https://github.com/funwithagents/asr-engine", rev = "main"
 tts-engine = { git = "https://github.com/funwithagents/tts-engine", rev = "main" }
 reachy-mini-bridge = { git = "https://github.com/funwithagents/reachy-mini-bridge", rev = "main" }
 vision-modules = { git = "https://github.com/funwithagents/vision-modules", rev = "main" }
+naoqi-bridge = { git = "https://github.com/funwithagents/naoqi-bridge", rev = "main" }
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [[tool.uv.index]]
@@ -98,7 +102,10 @@ dependency-metadata = [
 # Mirrors WICA Interaction's: reachy-mini caps the Hub client below 2, and WICA's Hub provider (and
 # the drawing generator) need 2.5 or later, the first client the Hub router still accepts for a
 # named provider. A dependency's overrides are not inherited. Drop it once reachy-mini accepts 2.x.
-override-dependencies = ["huggingface-hub>=2.5"]
+# Mirrors WICA Interaction's too: reachy-mini caps websockets below 16, and naoqi-bridge requires
+# 17.2 or later; the override takes naoqi-bridge's, which reachy-mini's client runs on. Drop it once
+# reachy-mini accepts websockets 17.
+override-dependencies = ["huggingface-hub>=2.5", "websockets>=17.2"]
 
 [tool.ruff]
 target-version = "py312"  # keep in sync with requires-python
