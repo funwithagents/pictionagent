@@ -1,6 +1,6 @@
 # A robot-agnostic app: the celebration taught by the body's part of the persona
 
-**Status:** Todo
+**Status:** Done
 
 Implements `specs/celebrate.md` (rewritten) and the specs updated with it (`persona.md` "The body's part", `session.md` "Build", `capability.md` "The setup", `configuration.md`, `page.md`, `app.md`, `project.md` "Layout", `testing.md`, `e2e.md`). The app stops knowing any body type: `celebrate` and its package go, a robot celebrates with its own expressive Command as its part of the persona (`prompts/<body>.md`, named by the body's definition) teaches, the game's `Setup` reads `people` and `tracking` instead of "is a Reachy Mini", and WICA Interaction moves to its `main`, which brings the NAOqi body and the body's part of the persona. Not in this plan: a NAOqi config and its body part (the next plan), the game defined by a config.
 

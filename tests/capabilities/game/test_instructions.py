@@ -28,15 +28,21 @@ MARKERS = {
     "speaking_aloud": "## Let yourself finish",
     "hearing_speech": "written down by speech recognition",
     "hearing_typed": "## Guesses typed",
-    "reachy": "You are a Reachy Mini",
+    "players_in_view": "## The players in front of you",
 }
 
-ROBOT_COMMANDS = (
+# What the game's section never names, whatever the setup: a body's Commands, and a body type
+# (what is said of one body is that body's part of the persona, specs/persona.md).
+BODY_WORDS = (
     "play_emotion",
+    "play_reaction",
     "celebrate",
     "set_motors_state",
-    "get_motors_state",
+    "wake_up",
     "start_tracking",
+    "Reachy",
+    "Nao",
+    "Pepper",
 )
 
 
@@ -46,10 +52,10 @@ def fragments_in(prompt: str) -> set[str]:
 
 def every_setup() -> list[Setup]:
     setups = []
-    for spoken, hears, robot, perceives in itertools.product((False, True), repeat=4):
-        if not robot and perceives:
-            continue  # only the robot perceives
-        setups.append(Setup(spoken, hears, robot, perceives))
+    for spoken, hears, perceives, follows in itertools.product((False, True), repeat=4):
+        if follows and not perceives:
+            continue  # following a person needs the people in view
+        setups.append(Setup(spoken, hears, perceives, follows))
     return setups
 
 
@@ -65,8 +71,8 @@ def test_each_setup_gets_exactly_its_fragments(setup: Setup) -> None:
         expected.add("speaking_aloud")
     if setup.hears_speech:
         expected.add("hearing_speech")
-    if setup.robot:
-        expected.add("reachy")
+    if setup.perceives:
+        expected.add("players_in_view")
     assert fragments_in(section) == expected
 
 
@@ -81,7 +87,7 @@ def test_no_placeholder_or_marker_is_left(setup: Setup) -> None:
 
 def test_the_parts_come_in_order_with_the_rules_first() -> None:
     section = game_instructions(
-        Setup(spoken=True, hears_speech=True, robot=True), grace_seconds=10
+        Setup(spoken=True, hears_speech=True, perceives=True), grace_seconds=10
     )
 
     assert section.startswith(MARKERS["game_rules"])
@@ -96,27 +102,35 @@ def test_the_grace_duration_is_the_configured_one() -> None:
     assert "7 seconds left" in section
 
 
-# --- The robot's paragraphs -----------------------------------------------------------------------
+# --- The body's paragraphs ------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("setup", every_setup(), ids=repr)
-def test_no_setup_tells_the_game_of_a_robot_command(setup: Setup) -> None:
-    # The robot's emotions in the game are `celebrate`'s section (specs/celebrate.md).
+def test_no_setup_names_a_body_or_its_commands(setup: Setup) -> None:
+    # What is said of one body is that body's part of the persona (specs/persona.md).
     section = game_instructions(setup, grace_seconds=10)
 
-    assert not any(name in section for name in ROBOT_COMMANDS)
+    assert [word for word in BODY_WORDS if word in section] == []
 
 
-def test_a_robot_that_does_not_perceive_is_told_of_no_players_in_view() -> None:
-    blind = game_instructions(Setup(spoken=True, robot=True), grace_seconds=10)
-    seeing = game_instructions(
-        Setup(spoken=True, robot=True, perceives=True), grace_seconds=10
-    )
+def test_a_body_that_does_not_perceive_is_told_of_no_players_in_view() -> None:
+    blind = game_instructions(Setup(spoken=True), grace_seconds=10)
+    seeing = game_instructions(Setup(spoken=True, perceives=True), grace_seconds=10)
 
     assert "The players in front of you" not in blind
     assert "The people around you" not in blind
     assert "The players in front of you" in seeing
-    assert "follow the player you are talking with" in seeing
+    assert "The people around you" in seeing
+
+
+def test_following_the_player_is_taught_only_with_tracking() -> None:
+    still = game_instructions(Setup(perceives=True), grace_seconds=10)
+    following = game_instructions(Setup(perceives=True, follows=True), grace_seconds=10)
+
+    assert "Following a person" not in still
+    assert "follow the player you are talking with" not in still
+    assert "Following a person" in following
+    assert "follow the player you are talking with" in following
 
 
 def test_no_fragment_mentions_a_setup_the_session_is_not_in() -> None:

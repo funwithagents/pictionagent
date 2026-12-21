@@ -231,10 +231,11 @@ def _resolved(e2e: E2E, within: float) -> bool:
     )
 
 
-def guessed(e2e: E2E, *, celebrates: bool = False) -> None:
+def guessed(e2e: E2E, *, celebrates_with: str | None = None) -> None:
     """Ask to play; once the drawing runs, say the secret: the drawing stops, the round is guessed.
-    With *celebrates* (the robot), the host calls `celebrate` on the right guess, before it ends
-    the round (specs/celebrate.md, "Its section")."""
+    With *celebrates_with* (a robot: its expressive Command, `play_emotion` on the Reachy Mini),
+    the host celebrates the right guess with it before it ends the round, as the body's part of
+    the persona teaches (specs/celebrate.md)."""
     assert not e2e.controller.missing, e2e.controller.missing
     item = open_round(e2e)
     wait_until(lambda: len(e2e.controller.snapshot().round.segments) >= 1, REACT_S)
@@ -251,8 +252,8 @@ def guessed(e2e: E2E, *, celebrates: bool = False) -> None:
 
     _ended(e2e, RoundOutcome.GUESSED, item)
     assert len(e2e.controller.snapshot().round.segments) < len(FIXED_POINTS)
-    if celebrates:
-        _walked(e2e, ["draw_item", "celebrate", "end_round"])
+    if celebrates_with is not None:
+        _walked(e2e, ["draw_item", celebrates_with, "end_round"])
     else:
         _walked(e2e, ["draw_item", "end_round"])
 

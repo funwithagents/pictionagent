@@ -44,6 +44,7 @@ from tests.support import SQUARE, fixed_generate, wait_for
 
 REPO = Path(__file__).resolve().parents[2]
 HOST_FILE = str(REPO / "prompts" / "host.md")
+REACHY_FILE = str(REPO / "prompts" / "reachy.md")
 ROUND_TIMEOUT = 10.0
 
 
@@ -67,6 +68,7 @@ class Session:
         robot: bool = True,
         wica: WicaConfig | None = None,
         persona_file: str | None = HOST_FILE,
+        body_persona_file: str | None = None,
         game: GameConfig | None = None,
     ) -> None:
         self.host = host or Host()
@@ -103,6 +105,7 @@ class Session:
                     else None
                 ),
                 persona_file=persona_file,
+                body_persona_file=body_persona_file,
                 game=game,
             ),
             body_factory=body_factory,
@@ -320,43 +323,13 @@ async def play_emotion(name: str) -> str:
     return f"OK — played the {name!r} emotion."
 
 
-def robot(**kwargs: Any) -> FakeEmbodiment:
-    """A fake Reachy Mini: a body of the type `celebrate` is written for."""
-    return body_type("reachy")(**kwargs)  # type: ignore[return-value]
+def robot(kind: str = "reachy", **kwargs: Any) -> FakeEmbodiment:
+    """A fake robot of the type *kind*: the controller reads nothing of it but what it gives."""
+    return body_type(kind)(**kwargs)  # type: ignore[return-value]
 
 
-def test_a_robot_that_moves_celebrates_through_its_bridge(
-    sessions: Callable[..., Session],
-) -> None:
-    body = robot(commands=[wave, play_emotion])
-    moving = sessions(body=body)
-    assert {"wave", "play_emotion", "celebrate"} <= registered(moving)
-    # The body holds it, so it leaves with the body.
-    assert "celebrate" in [c.name for c in body.capabilities()]
-
-    assert moving.controller.session is not None
-    wica = moving.controller.session.wica
-    assert wica is not None
-    reply = run(moving, wica.agent.commands["celebrate"].callable())  # type: ignore[misc]
-    assert reply == "OK — celebrated."
-    assert len(body.bridge.played) == 1
-
-
-def test_a_robot_without_robot_control_has_no_celebration(
-    sessions: Callable[..., Session],
-) -> None:
-    still = sessions(body=robot())
-    assert "celebrate" not in registered(still)
-    assert not any("celebrate" in line for line in still.controller.missing)
-
-
-def test_the_computer_has_no_celebration(sessions: Callable[..., Session]) -> None:
-    computer = sessions(robot=False)
-    assert "celebrate" not in registered(computer)
-
-
-def test_a_robot_speaks_acts_and_perceives(sessions: Callable[..., Session]) -> None:
-    people = FakeInput(
+def people_input() -> FakeInput:
+    return FakeInput(
         [
             InputEntry(
                 key="people_in_view",
@@ -367,8 +340,12 @@ def test_a_robot_speaks_acts_and_perceives(sessions: Callable[..., Session]) -> 
             )
         ]
     )
-    body = robot(commands=[wave, play_emotion], inputs=[people])
-    session = sessions(body=body)
+
+
+def test_a_robot_speaks_acts_and_perceives(sessions: Callable[..., Session]) -> None:
+    people = people_input()
+    body = robot(commands=[wave, play_emotion], inputs=[people], follows=True)
+    session = sessions(body=body, body_persona_file=REACHY_FILE)
 
     assert body.events == ["enter"]
     assert not people.started  # built, not started
@@ -379,17 +356,18 @@ def test_a_robot_speaks_acts_and_perceives(sessions: Callable[..., Session]) -> 
     session.say("Let's play!")
     wait_for(lambda: "Animals it is!" in body.said, timeout=ROUND_TIMEOUT)
     persona = session.persona()
-    # The body's voice first, then `celebrate`'s section, then the game's with its robot rules.
-    assert persona.index(FAKE_SPEECH_SECTION) < persona.index(
-        "Celebrate every right guess"
-    )
-    assert persona.index("Celebrate every right guess") < persona.index(
-        "## How the game runs"
-    )
+    # The character, then the body's part, then the body's voice, then the game's section.
+    markers = [
+        "You are the host of a draw-and-guess game",
+        "You are a Reachy Mini",
+        FAKE_SPEECH_SECTION,
+        "## How the game runs",
+        "## The players in front of you",
+    ]
+    positions = [persona.index(marker) for marker in markers]
+    assert positions == sorted(positions)
     assert "## Let yourself finish" in persona
-    assert "You are a Reachy Mini" in persona
-    assert "Celebrate every right guess" in persona
-    assert "The players in front of you" in persona
+    assert "Following a person" in persona
     assert "The players read you on their screen" not in persona
 
     # The perception writes its own entry, and only that one.
@@ -402,17 +380,54 @@ def test_a_robot_speaks_acts_and_perceives(sessions: Callable[..., Session]) -> 
     assert world.get(w.SECRET_ITEM) != "cheat"
 
 
-def test_a_robot_without_emotions_is_never_told_to_celebrate(
+def test_a_robot_celebrates_with_its_own_command_as_its_part_teaches(
     sessions: Callable[..., Session],
 ) -> None:
-    session = sessions(body=FakeEmbodiment())
+    # The celebration is taught by the body's part of the persona: no Command of the app's
+    # (specs/celebrate.md).
+    session = sessions(
+        body=robot(commands=[play_emotion]), body_persona_file=REACHY_FILE
+    )
+    session.controller.start()
+    session.say("hello")
+    wait_for(lambda: bool(session.models[0].calls), timeout=ROUND_TIMEOUT)
+
+    assert "celebrate" not in registered(session)
+    assert "play_emotion" in registered(session)
+    persona = session.persona()
+    assert "## Celebrating a right guess" in persona
+    assert "celebrate with `play_emotion`" in persona
+
+
+def test_any_robot_is_played_by_what_it_gives_not_by_its_type(
+    sessions: Callable[..., Session],
+) -> None:
+    # A body type the app has never heard of: taught by its `people`, shown as a robot.
+    body = robot("some-robot", inputs=[people_input()])
+    session = sessions(body=body)
+    session.controller.start()
+    session.say("hello")
+    wait_for(lambda: bool(session.models[0].calls), timeout=ROUND_TIMEOUT)
+
+    assert session.controller.body == "some-robot"
+    persona = session.persona()
+    assert "## The players in front of you" in persona
+    # Seeing people without following them: the following paragraph is left out.
+    assert "Following a person" not in persona
+    assert "You are a Reachy Mini" not in persona
+
+
+def test_a_robot_without_its_part_is_never_told_to_celebrate(
+    sessions: Callable[..., Session],
+) -> None:
+    session = sessions(body=robot(commands=[play_emotion]))
     session.controller.start()
     session.say("hello")
     wait_for(lambda: bool(session.models[0].calls), timeout=ROUND_TIMEOUT)
 
     persona = session.persona()
-    assert "You are a Reachy Mini" in persona
-    assert "celebrate" not in persona
+    assert "Celebrating a right guess" not in persona
+    assert "You are a Reachy Mini" not in persona
 
 
 # --- Speech ---------------------------------------------------------------------------------------
@@ -541,7 +556,7 @@ def test_a_robot_that_cannot_enter_leaves_the_computer(
     body = FakeEmbodiment(
         display_name="Reachy Mini", enter_error=RuntimeError("no robot")
     )
-    session = sessions(body=body)
+    session = sessions(body=body, body_persona_file=REACHY_FILE)
     session.controller.start()
 
     assert "Reachy Mini: no robot" in session.controller.missing
@@ -551,7 +566,10 @@ def test_a_robot_that_cannot_enter_leaves_the_computer(
     session.say("Let's play!")
     session.wait_phase(GamePhase.RESOLVED)
     assert body.said == []
-    assert "The players read you on their screen" in session.persona()
+    persona = session.persona()
+    assert "The players read you on their screen" in persona
+    # The robot's part of the persona went with it: the computer is not told it is a robot.
+    assert "You are a Reachy Mini" not in persona
 
 
 def test_a_robot_that_cannot_enter_keeps_hearing_on_the_computer(
@@ -765,7 +783,7 @@ def test_not_even_a_computer_still_plays_by_typing(
         game_config(wica_config()), body_factory=no_body, generate=fixed_generate
     )
     try:
-        assert controller.body == "none"
+        assert controller.body is None
         assert "computer: no audio" in controller.missing
         assert controller.session is not None
         wica = controller.session.wica

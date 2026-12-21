@@ -23,6 +23,7 @@
     "embodiments": {
       "reachy": {
         "type": "reachy",
+        "persona_file": "prompts/reachy.md",
         "config": {
           "backend": "sim",
           "daemon": {

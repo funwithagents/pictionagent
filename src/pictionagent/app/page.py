@@ -450,8 +450,9 @@ def build_page(controller: GameController) -> gr.Blocks:
 
                 body_image: gr.Image | None = None
                 body_status: gr.Markdown | None = None
-                # The robot's view; the computer shows nothing of its own in v1 (no camera without hand signs).
-                if controller.body == "reachy":
+                # A robot's view, whichever robot; the computer shows nothing of its own in v1 (no
+                # camera without hand signs).
+                if controller.body not in (None, "computer"):
                     with gr.Row(equal_height=False):
                         body_image = gr.Image(
                             type="numpy",
