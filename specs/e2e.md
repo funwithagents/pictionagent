@@ -115,7 +115,7 @@ Three scenarios, each on a freshly built controller, written once in `scenarios.
 
 **In the spoken setups**, a scenario first asserts that the player's line reached `speech_input` and then that the host acted on it, as two separate expectations. A recognition failure then shows up as one, and an LLM failure cannot hide it.
 
-**On the robot**, the player first steps in front of it: the harness's first portrait (`face_1`), about 0.65 m from the camera. The round starts only once the robot's `person_event` reports the arrival. Whether the host greets the player, follows them with its head or plays an emotion is its own choice, and is not asserted, with one exception: on a right guess the robot calls `celebrate`, after `draw_item` and before `end_round`, since its rules say always ([celebrate.md](celebrate.md), "Its section"). Whether the emotion played in the simulator is not checked: the moves are what the host chose.
+**On the robot**, the player first steps in front of it: the harness's first portrait (`face_1`), about 0.65 m from the camera. The round starts only once the robot's `person_event` reports the arrival. Whether the host greets the player, follows them with its head or plays an emotion is its own choice, and is not asserted, with one exception: on a right guess the robot plays its expressive Command (`play_emotion` on the Reachy Mini), after `draw_item` and before `end_round`, since its part of the persona says always ([celebrate.md](celebrate.md)). Whether the emotion played in the simulator is not checked: the moves are what the host chose.
 
 ### Assertions and time limits
 
