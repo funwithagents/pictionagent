@@ -40,7 +40,7 @@ There is **no reveal Command**. The reveal is what the page shows once `round_ou
 
 ### The celebration
 
-Not the game's: on the robot, `celebrate` is a capability of its own, bound to the body, playing its emotions through the robot's bridge ([celebrate.md](celebrate.md)). The game's catalog has no Command of a body, and builds none from one.
+Not the game's: a body celebrates with its own expressive Command, as the body's part of the persona teaches ([celebrate.md](celebrate.md)). The game's catalog has no Command of a body, and builds none from one.
 
 ### The drawing is announced
 

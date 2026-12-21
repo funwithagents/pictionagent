@@ -17,7 +17,7 @@ tests:
 
 # End-to-end tier
 
-**Status:** Implemented
+**Status:** Updated
 
 ## Purpose
 
@@ -95,7 +95,7 @@ Three scenarios, each on a freshly built controller, written once in `scenarios.
 
 | Scenario | The player | Expected |
 |---|---|---|
-| **Guessed** | Asks to play; once the drawing runs, says the secret | The drawing stops before its last segment; `round_outcome` is `guessed`; the reveal shows the item and the image; on the robot, `celebrate` comes before `end_round` |
+| **Guessed** | Asks to play; once the drawing runs, says the secret | The drawing stops before its last segment; `round_outcome` is `guessed`; the reveal shows the item and the image; on the robot, its expressive Command (`play_emotion` on the Reachy Mini) comes before `end_round`, as its part of the persona teaches ([celebrate.md](celebrate.md)) |
 | **Revealed** | Asks to play; says one wrong guess; then stays quiet | Every segment is drawn; the countdown runs; `round_outcome` is `revealed`; the reveal shows the item and the image |
 | **Cancelled** | Asks to play; once the drawing runs, asks to stop | `round_outcome` is `cancelled`; the reveal shows the item |
 

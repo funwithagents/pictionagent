@@ -8,7 +8,7 @@ tests:
 
 # Project
 
-**Status:** Implemented
+**Status:** Updated
 
 ## Purpose
 
@@ -26,7 +26,7 @@ Structure and tooling for the Pictionagent project itself: Python version, depen
   - `src/pictionagent/` — the package, in two areas ("Layout", below).
   - `specs/` — pre-implementation design docs, one per concept (this folder).
   - `plans/` — implementation plans turning settled specs into buildable steps.
-  - `tests/` at repo root, mirroring the `src/pictionagent/` module structure, subpackages included (`tests/capabilities/game/`, `tests/capabilities/celebrate/`, `tests/app/`).
+  - `tests/` at repo root, mirroring the `src/pictionagent/` module structure, subpackages included (`tests/capabilities/game/`, `tests/app/`).
   - `tests-e2e/` at repo root, for the live tier above — not collected by the default `pytest` run.
 
 - **Layout: the capabilities apart from the app.** The package mirrors WICA Interaction's: what an agent is given lives apart from the app that assembles it, so the capabilities can later be installed into any WICA Interaction app.
@@ -34,13 +34,13 @@ Structure and tooling for the Pictionagent project itself: Python version, depen
   | Area | What it holds |
   |---|---|
   | `src/pictionagent/capabilities/game/` | The game, body-agnostic: `capability.py` (`GameCapability`, [capability.md](capability.md)), `world.py`, `commands.py`, `board.py`, `drawer.py`, `drawing_generator.py`, `config.py` (the `game` section, `GameConfig`), `instructions.py` and its fragments `instructions/*.md` ([persona.md](persona.md)) |
-  | `src/pictionagent/capabilities/celebrate/` | `celebrate`, bound to the robot: `capability.py` and its section `celebrate.md` ([celebrate.md](celebrate.md)) |
   | `src/pictionagent/app/` | The app: `main.py` (the command), `config.py` (the file, `PictionagentConfig`), `controller.py`, `page.py`, `conversation.py`, `text_voice.py` and its section `speaking_text.md` |
 
 - **Import rules**, checked by `tests/test_layout.py` over each module's imports:
-  - a capability imports nothing of the app (`pictionagent.app`), nor of another capability of the package: the game and `celebrate` know nothing of each other;
-  - a capability imports nothing of WICA Interaction's app (`wica_interaction.app`) or bodies (`wica_interaction.embodiments`), nor the robot's libraries (`reachy_mini_bridge`, `reachy_mini`): both import on a base install, and what they read of a body comes through WICA Interaction's core or a protocol of their own;
-  - the app imports anything.
+  - a capability imports nothing of the app (`pictionagent.app`), nor of another capability of the package;
+  - a capability imports nothing of WICA Interaction's app (`wica_interaction.app`) or bodies (`wica_interaction.embodiments`), nor a robot's libraries (`reachy_mini_bridge`, `reachy_mini`, `naoqi_bridge`, `qi`): it imports on a base install, and what it reads of a body comes through WICA Interaction's core or a protocol of its own;
+  - the app imports anything, but names no body type: it builds whatever body the config describes, and what is said of one body is in that body's part of the persona ([persona.md](persona.md), "The body's part").
+- **The body parts of the persona** live at the repository root, next to the character: `prompts/<body>.md`, named by the body's definition in a config.
 - **Fragments ship as package data**, each next to the code that reads it. The example configs and the default host character (`prompts/host.md`) live at the repository root.
 - **One entry point:** the `pictionagent` command, `pictionagent.app.main:main` ([app.md](app.md)).
 - **Nothing is re-exported for the old paths.** The package has no outside user; the move is one change.
@@ -55,7 +55,7 @@ Structure and tooling for the Pictionagent project itself: Python version, depen
 
 ## Open questions
 
-- **The capabilities as entry points.** `game` and `celebrate` defined by a config, declared under WICA Interaction's `wica_interaction.capabilities` group, so another app activates them by name: the next step. They still need WICA Interaction to hand a capability the World when it is built.
+- **The game as an entry point.** `game` defined by a config, declared under WICA Interaction's `wica_interaction.capabilities` group, so another app activates it by name: the next step. It still needs WICA Interaction to hand a capability the World when it is built.
 
 - **Unused weight.** Depending on WICA Interaction installs what its own app needs and this one does not (its vision library, its tracing SDK). Harmless; it goes away if WICA Interaction is split into smaller pieces.
 - **Local co-development.** The sources point at GitHub, so a change in WICA Interaction reaches this app once it is on its `main` and `uv lock --upgrade-package` is run. Pointing at a local checkout (an editable path source) is a one-line change for a session that changes both.

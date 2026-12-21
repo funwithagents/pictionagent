@@ -8,13 +8,13 @@ tests:
 
 # The game as a capability
 
-**Status:** Implemented
+**Status:** Updated
 
 ## Purpose
 
 WICA Interaction offers bodies, capabilities and a session that puts them around a WICA agent. A **capability** there is a package of what the agent needs for one thing: World entries, Commands, the instructions that teach them, response guards, and a producer that keeps its entries current. It is an object of WICA Interaction's class `Capability`, or of a subclass whose constructor builds its parts.
 
-The game is one such capability, `GameCapability`, in `capabilities/game/capability.py`, a package of its own that imports nothing of the app ([project.md](project.md), "Layout"). The session ([session.md](session.md)) adds it next to the body's capabilities, `hearing` and the page, built in code once the agent exists, since the game's Commands read and write the World. Everything the game is (its World entries, its Commands, its guard, its rules, the board) is in it; everything else the host has (its voice, its ears, a robot's emotions, the celebration on a right guess) is another capability's. The game knows no other capability: what it says of them is chosen by the `Setup` (below), and it calls none of their Commands.
+The game is one such capability, `GameCapability`, in `capabilities/game/capability.py`, a package of its own that imports nothing of the app ([project.md](project.md), "Layout"). The session ([session.md](session.md)) adds it next to the body's capabilities, `hearing` and the page, built in code once the agent exists, since the game's Commands read and write the World. Everything the game is (its World entries, its Commands, its guard, its rules, the board) is in it; everything else the host has (its voice, its ears, a robot's emotions) is another capability's, and the celebration on a right guess is the body's part of the persona ([celebrate.md](celebrate.md)). The game knows no other capability: what it says of them is chosen by the `Setup` (below), and it calls none of their Commands.
 
 ## Decided
 
@@ -56,11 +56,11 @@ None of the game's entries triggers the agent: what the players say reaches it t
 class Setup:  # in instructions.py, which it is read by
     spoken: bool  # the host's voice is a spoken one (a `speech` capability's)
     hears_speech: bool  # `hearing` is there: the players may speak
-    robot: bool  # the body is a Reachy Mini
-    perceives: bool  # the robot sees the players (its `people`)
+    perceives: bool  # the body sees the players (a `people`)
+    follows: bool  # the body can follow one with its head (a `tracking`)
 ```
 
-What the game must know of the rest of the session to teach its own rules truthfully. The session fills it from the capabilities it already holds when it builds the game ([session.md](session.md), "Build"), never from the config: a robot that could not be entered, or a recogniser that failed, is not described.
+What the game must know of the rest of the session to teach its own rules truthfully. The session fills it from the capabilities it already holds when it builds the game ([session.md](session.md), "Build"), never from the config: a robot that could not be entered, or a recogniser that failed, is not described. It names no body type: what the game says of a body follows what the body gives, so a Reachy Mini and a Nao that both see people are taught the same.
 
 ### The producer
 
@@ -73,7 +73,7 @@ The producer takes the board as optional, so a test can run the World's derivati
 
 ### The celebration
 
-Not the game's. On the robot, `celebrate` is a capability of its own, bound to the robot and holding the rules of the robot's emotions in the game ([celebrate.md](celebrate.md)). The game's rules say only what the round needs on a right guess (stop, say so, end the round); how a body reacts first is the section of the capability that reacts ([game.md](game.md), "The game does not order the host's body"). The game no longer takes `play_emotion`, and the `Setup` no longer has `acts`.
+Not the game's. A body celebrates with its own expressive Command, as the body's part of the persona teaches ([celebrate.md](celebrate.md)). The game's rules say only what the round needs on a right guess (stop, say so, end the round); how a body reacts first is said by that body's part ([game.md](game.md), "The game does not order the host's body"). The game takes no Command of a body, and the `Setup` has no `robot`.
 
 ## Testing
 
@@ -89,4 +89,4 @@ Whole rounds through it are played in `tests/test_controller.py` ([session.md](s
 ## Open questions
 
 - **A config definition of the game.** The game defined by a config, with `type_name = "game"`, its `game` section as a definition, and found by entry point, so any WICA Interaction app activates it: the next step of moving the game out of its app. It needs WICA Interaction to hand a capability the World when it is built, its Commands reading and writing it.
-- **What the `Setup` still says.** `spoken`, `hears_speech`, `robot` and `perceives` remain. Whether they become optional requirements with the section rewritten when the set changes, or one wording that holds either way, is to settle before the game is activated at runtime.
+- **What the `Setup` still says.** `spoken`, `hears_speech`, `perceives` and `follows` remain. Whether they become optional requirements with the section rewritten when the set changes, or one wording that holds either way, is to settle before the game is activated at runtime.

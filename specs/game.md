@@ -81,7 +81,7 @@ A round opens in two steps after the players' choice:
 
 ### The game does not order the host's body
 
-How a body reacts to a right guess, and whether that comes before or after the host's words, is the rule of the capability that reacts, in its own section: on the robot, `celebrate`'s ([celebrate.md](celebrate.md)), which celebrates first, in silence, and speaks in the turn its emotion's completion gives. The game's rules and Commands say only what the round needs (stop, say so, end) and nothing about that order, so on a body with no reaction the host answers a right guess in one go.
+How a body reacts to a right guess, and whether that comes before or after the host's words, is said by the body's part of the persona ([celebrate.md](celebrate.md)): on a robot, it celebrates first, in silence, with its own expressive Command, and speaks in the turn that Command's completion gives. The game's rules and Commands say only what the round needs (stop, say so, end) and nothing about that order, so on a body with no reaction the host answers a right guess in one go.
 
 ### Resolution
 
