@@ -150,7 +150,7 @@ Drawn only when the capability is there ([session.md](session.md), "The controll
 | Panel | When | Shows |
 |---|---|---|
 | Speech | `hearing` was added | The recogniser's status, the mic's health, the partial text of what is being said, and the mute button |
-| Body | the body is the robot | The robot's view: its camera frame and its status line. The computer shows nothing of its own in v1: no camera without hand signs |
+| Body | the body is not the computer (`controller.body`), whichever robot it is | The robot's view: its camera frame and its status line. The computer shows nothing of its own in v1: no camera without hand signs |
 
 ### The mute button
 

@@ -1,9 +1,11 @@
 """One session of the game, and the one object the page talks to (specs/session.md).
 
 ``GameController`` builds WICA Interaction's ``Session`` from a config: the body (and, on a robot
-that cannot be entered, the computer instead), the capabilities the config activates, the agent,
-then, on the robot, `celebrate`, the game as one more capability, the text voice when no
-capability speaks, and the page's typed text. It exposes the session through a few synchronous verbs and one frozen snapshot. It
+that cannot be entered, the computer instead), the capabilities the config activates, the agent
+with the character and the body's part of the persona, then the text voice when no capability
+speaks, the game as one more capability, and the page's typed text. It names no body type: what is
+said of one body (how it celebrates a right guess) is that body's part of the persona, which the
+config names. It exposes the session through a few synchronous verbs and one frozen snapshot. It
 contains no Gradio: the page reads ``snapshot()`` and ``body_view()``, mounts WICA's presenters it
 holds, and calls ``submit_utterance`` and ``set_muted``. The constructor builds and wires
 everything and starts nothing.
@@ -20,7 +22,7 @@ import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from functools import partial
-from typing import Any, Literal, cast
+from typing import Any
 
 from wica import CommandExecution, Wica, World
 from wica.contrib.gradio import ReactionLog, TranscriptLog
@@ -36,10 +38,6 @@ from wica_interaction.capabilities.page import PageCapability
 from pictionagent.app.config import PictionagentConfig
 from pictionagent.app.conversation import LastLines, LinesView, mask_secret, with_labels
 from pictionagent.app.text_voice import text_voice
-from pictionagent.capabilities.celebrate.capability import (
-    CelebrateCapability,
-    EmotionPlayer,
-)
 from pictionagent.capabilities.game.board import RoundView
 from pictionagent.capabilities.game.capability import GameCapability
 from pictionagent.capabilities.game.commands import (
@@ -53,7 +51,6 @@ from pictionagent.capabilities.game.instructions import Setup
 
 logger = logging.getLogger(__name__)
 
-BodyKind = Literal["computer", "reachy", "none"]
 # Constructs the body a WICA Interaction config describes (no I/O: the session enters it).
 BodyFactory = Callable[[WicaInteractionConfig], Embodiment]
 
@@ -65,12 +62,11 @@ def build_body(interaction: WicaInteractionConfig) -> Embodiment:
     return interaction.embodiment()
 
 
-def _kind(interaction: WicaInteractionConfig) -> BodyKind:
-    """`computer` or `reachy`: the type of the body *interaction* describes."""
-    kind = (
+def _kind(interaction: WicaInteractionConfig) -> str | None:
+    """The type name of the body *interaction* describes (`computer`, `reachy`…)."""
+    return (
         interaction.body_type.type_name if interaction.body_type is not None else None
     )
-    return "reachy" if kind == "reachy" else "computer"
 
 
 # --- What the page reads -------------------------------------------------------------------------
@@ -136,14 +132,14 @@ class GameController:
             session.missing[:0] = why
         self.session: Session | None = session
         self.missing = session.missing
-        self.body: BodyKind = (
-            _kind(interaction) if session.embodiment is not None else "none"
+        # The entered body's type name, which the page reads only to tell the computer from a
+        # robot; nothing is decided by it here.
+        self.body: str | None = (
+            _kind(interaction) if session.embodiment is not None else None
         )
 
         # 4. What the app adds on top, in the order of the prompt (specs/persona.md, "The
-        # prompt"): on the robot `celebrate`, the text voice without a spoken one, the game, the
-        # page.
-        self._add_celebrate(session, interaction)
+        # prompt"): the text voice without a spoken one, the game, the page.
         spoken = session.output is not None
         if not spoken:
             session.add(text_voice())
@@ -158,10 +154,8 @@ class GameController:
                 setup=Setup(
                     spoken=spoken,
                     hears_speech=session.find(HearingCapability) is not None,
-                    robot=self.body == "reachy",
-                    perceives=any(
-                        a.capability.name == "people" for a in session.capabilities
-                    ),
+                    perceives=_holds(session, "people"),
+                    follows=_holds(session, "tracking"),
                 ),
                 voice_busy=(
                     _voice_busy(session.wica)
@@ -170,7 +164,8 @@ class GameController:
                 ),
             )
             session.add(self.game)
-        self._page: PageCapability | None = PageCapability(has_output=True)
+        # Without its fallback voice: the text voice, or a spoken one, is always there.
+        self._page: PageCapability | None = PageCapability(fallback=False)
         session.add(self._page)
         self._hearing = session.find(HearingCapability)
         # Whether `hearing` was added: the page draws its speech panel and mute button.
@@ -187,33 +182,6 @@ class GameController:
             self.reactions = ReactionLog(session.wica, hook)
             self.lines = LastLines(session.wica)
 
-    def _add_celebrate(
-        self, session: Session, interaction: WicaInteractionConfig
-    ) -> None:
-        """`celebrate` on the robot, over its bridge (specs/celebrate.md, "Who builds it"): only
-        when the robot was entered and its `robot_control` added, which `celebrate` requires.
-        Held by the body, so it leaves with it, then added to the session, its section named
-        like the body's own."""
-        body = session.embodiment
-        moves = any(a.capability.name == "robot_control" for a in session.capabilities)
-        if self.body != "reachy" or body is None or not moves:
-            return
-        # The robot's bridge, its public surface: read by name, so the app imports nothing of the
-        # robot's package on a base install.
-        bridge = getattr(body, "bridge", None)
-        if bridge is None:
-            return
-        celebrate = CelebrateCapability(
-            cast(EmotionPlayer, bridge), self._game_config.celebration_emotions
-        )
-        # Refused by a body of another type, or one already holding a `celebrate`: a banner line.
-        try:
-            body.add_capability(celebrate)
-        except ValueError as exc:
-            session.missing.append(f"celebrate: {exc}")
-            return
-        session.add(celebrate, section=f"{interaction.body.name}.{celebrate.name}")
-
     @classmethod
     def degraded(cls, message: str) -> GameController:
         """A controller with no session, carrying *message* for the banner (a config that could
@@ -222,7 +190,7 @@ class GameController:
         controller._game_config = GameConfig()
         controller.session = None
         controller.missing = [message]
-        controller.body = "none"
+        controller.body = None
         controller.game = None
         controller.world = None
         controller._page = None
@@ -321,6 +289,12 @@ class GameController:
         return BodyView(name=body.display_name, view=view)
 
 
+def _holds(session: Session, name: str) -> bool:
+    """Whether a capability named *name* was added to *session* (`people`, `tracking`), whichever
+    body or definition gave it."""
+    return any(added.capability.name == name for added in session.capabilities)
+
+
 # Where WICA records each Command call: one World entry per call, its state `running` until done.
 _COMMAND_KEY_PREFIX = "agent:command:"
 
@@ -330,7 +304,8 @@ def _voice_busy(wica: Wica) -> VoiceBusy:
     agent names it now, still `running` in the World."""
 
     def busy() -> bool:
-        name = wica.agent.output_command_name
+        agent = wica.agent
+        name = agent.output_command_name if agent is not None else None
         if name is None:
             return False
         world = wica.world

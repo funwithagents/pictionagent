@@ -88,7 +88,7 @@ def test_starting_seeds_the_world_and_a_write_rederives_the_phase(
 
 
 def test_it_holds_no_command_of_a_body_whatever_the_setup(session: Session) -> None:
-    on_the_robot = game(session, setup=Setup(spoken=True, robot=True, perceives=True))
+    on_the_robot = game(session, setup=Setup(spoken=True, perceives=True, follows=True))
     names = {getattr(c, "__name__", "") for c in on_the_robot.commands}
     assert {"draw_item", "end_round"} <= names
     assert not names & {"celebrate", "play_emotion"}

@@ -38,6 +38,8 @@ Keys are never written in the file: each block names the environment variable ho
 
 The host's character is `prompts/host.md`: edit it, or point `wica_interaction.persona_file` at another file, to change who the host is.
 
+A robot also has its own part of the persona, named by its body's definition (`"persona_file"` next to its `type`): `prompts/reachy.md` says what the body is and how it celebrates a right guess with its own emotions. Another robot gets a file of its own; the app has no code for any one body.
+
 ## Play
 
 ```

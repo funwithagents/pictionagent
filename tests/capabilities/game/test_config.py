@@ -18,7 +18,6 @@ def test_game_fields_take_their_values() -> None:
         "segment_delay_ms": 500,
         "n_points": 40,
         "hf_token_env": "MY_TOKEN",
-        "celebration_emotions": [" success1 ", "dance1"],
     }
 
     assert GameConfig.from_dict(game, path=PATH) == GameConfig(
@@ -27,7 +26,6 @@ def test_game_fields_take_their_values() -> None:
         segment_delay_ms=500.0,
         n_points=40,
         hf_token_env="MY_TOKEN",
-        celebration_emotions=("success1", "dance1"),
     )
 
 
@@ -47,9 +45,6 @@ def test_game_fields_take_their_values() -> None:
         ("segment_delay_ms", "40"),
         ("n_points", 2),
         ("n_points", 501),
-        ("celebration_emotions", []),
-        ("celebration_emotions", "success1"),
-        ("celebration_emotions", ["success1", ""]),
         ("hf_token_env", ""),
         ("hf_token_env", None),
     ],
@@ -62,6 +57,14 @@ def test_a_wrong_game_field_is_refused_naming_it(field: str, value: Any) -> None
 def test_an_unknown_game_field_is_refused() -> None:
     with pytest.raises(ValueError, match="unknown field.*'grace'"):
         GameConfig.from_dict({"grace": 3}, path=PATH)
+
+
+def test_the_celebration_emotions_are_refused_pointing_at_the_body_part() -> None:
+    # A body celebrates as its part of the persona says (specs/celebrate.md).
+    with pytest.raises(
+        ValueError, match="celebration_emotions is no longer read.*persona_file"
+    ):
+        GameConfig.from_dict({"celebration_emotions": ["success1"]}, path=PATH)
 
 
 def test_a_game_section_that_is_not_an_object_is_refused() -> None:

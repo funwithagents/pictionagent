@@ -6,7 +6,7 @@
 
 A **draw-and-guess game hosted by an AI agent**. The players pick a category; the agent secretly picks an item in it, draws it stroke by stroke, judges the guesses, and runs the rounds from start to finish.
 
-It is one app, `pictionagent`, built on the **WICA** agentic framework and on **WICA Interaction**'s library of bodies and capabilities. What the host can do in a given run — speak aloud, hear the players, move a robot's head — is not chosen by a command or a build: it follows from **what the config activates**. The host always has a body: the computer the game runs on, or a Reachy Mini. With the minimum config it is the computer with no voice: the game is played by typing, the host's lines read on the page. Activate a capability and the host gains it; the game itself does not change.
+It is one app, `pictionagent`, built on the **WICA** agentic framework and on **WICA Interaction**'s library of bodies and capabilities. What the host can do in a given run — speak aloud, hear the players, move a robot's head — is not chosen by a command or a build: it follows from **what the config activates**. The host always has a body: the computer the game runs on, or a robot WICA Interaction drives (a Reachy Mini today). The app names no body type: what it says of one body is in that body's part of the persona, which the config names. With the minimum config it is the computer with no voice: the game is played by typing, the host's lines read on the page. Activate a capability and the host gains it; the game itself does not change.
 
 ## The core idea: the game is one capability among others
 
@@ -15,7 +15,7 @@ WICA Interaction's **session** puts a body and its **capabilities** around a WIC
 | Capability | Comes from | What the host gains |
 |---|---|---|
 | `speech` | The body | A spoken voice: the computer's speakers, or the robot's |
-| `robot_control`, `people`, `tracking` | The Reachy Mini | Its emotions and motors; the players it sees; following one with its head |
+| `robot_control`, `people`, `tracking` | A robot | Its expressions and motors; the players it sees; following one with its head |
 | `hearing` | A definition of the config | Spoken guesses |
 | The page | Always | Typed guesses |
 | The text voice | Pictionagent, without a spoken voice | Its lines read on the page |
@@ -23,7 +23,7 @@ WICA Interaction's **session** puts a body and its **capabilities** around a WIC
 
 The config file holds the game's own section and a WICA Interaction config, whole ([configuration.md](configuration.md)). What the session holds decides the rest, and nothing else does:
 
-- the **prompt** ([persona.md](persona.md)): the host's character, then each capability's section, the game's own taught by what else is there;
+- the **prompt** ([persona.md](persona.md)): the host's character, then the body's part (how this body hosts the game, and celebrates a right guess, [celebrate.md](celebrate.md)), then each capability's section, the game's own taught by what else is there;
 - the **page** ([page.md](page.md)): panels for capabilities that are not there are not drawn.
 
 The game logic — the World entries, the Commands, the drawing — is identical in every configuration.
@@ -33,7 +33,7 @@ The game logic — the World entries, the Commands, the drawing — is identical
 | Reused from WICA Interaction | For |
 |---|---|
 | `Session` | The assembly: the loop, the body entered, the agent, each capability wired as it is added, start and close |
-| `ComputerEmbodiment`, `ReachyEmbodiment` | The bodies, and the capabilities they provide |
+| The embodiments (`ComputerEmbodiment`, `ReachyEmbodiment`…) | The bodies, and the capabilities they provide; the body's part of the persona |
 | `HearingCapability` | Speech in: the recogniser over the body's mic, `speech_input`, the mute |
 | `PageCapability`, `TextVoice` | Typed text as `typed_input`; the text-only `say` of the text voice |
 | `Capability`, `InputEntry` | What the game is built as |
@@ -51,7 +51,7 @@ The game logic — the World entries, the Commands, the drawing — is identical
  the robot's people ─▶ world ───────────────────────────▶ │
                                                          ├─ game Commands ─▶ world (round state) ─▶ game_phase (derived)
                                                          │        └─ draw_item ────▶ Drawer ─ segment events ─▶ board ─▶ page canvas
-                                                         └─ the robot's Commands (emotions, motors, gaze), and celebrate, bound to it
+                                                         └─ the robot's Commands (emotions, motors, gaze): the celebration, as its persona part teaches
 ```
 
 Two things wake the agent in a round: what a player says or types, and the completion of one of its own Commands (the drawing finishing, the grace clock expiring). The phase of the round is never set by the agent: it is derived from the state its Commands write ([world.md](world.md)).
@@ -69,7 +69,6 @@ Two things wake the agent in a round: what a player says or types, and the compl
 | `capabilities/game/capability.py` | `GameCapability`: the game as a WICA Interaction capability, and its producer | [capability.md](capability.md) |
 | `capabilities/game/instructions.py`, `instructions/*.md` | The game's section of the prompt, from packaged fragments | [persona.md](persona.md), [game.md](game.md) |
 | `capabilities/game/config.py` | The `game` section | [configuration.md](configuration.md) |
-| `capabilities/celebrate/capability.py`, `celebrate.md` | `celebrate`, bound to the robot: a happy emotion on a right guess, and the robot's emotions in the game | [celebrate.md](celebrate.md) |
 | `app/config.py` | The config file's loaders; the robot's fallback | [configuration.md](configuration.md) |
 | `app/controller.py` | The `GameController`: builds, starts and closes one session, and is the one object the page talks to | [session.md](session.md) |
 | `app/text_voice.py`, `speaking_text.md` | The text voice and its section | [persona.md](persona.md) |
@@ -80,10 +79,10 @@ Plus the cross-cutting [project.md](project.md) (tooling, dependencies, extras) 
 
 ## What it is (and isn't) — v1
 
-- **The computer or the robot, from one config.** The computer, with or without a voice, or a Reachy Mini; speech in or typing.
+- **The computer or a robot, from one config.** The computer, with or without a voice, or a robot (a Reachy Mini); speech in or typing. A right guess is celebrated with the body's own expressions, as its part of the persona teaches ([celebrate.md](celebrate.md)).
 - **The canvas is the only drawing surface.** The drawing engine is written so a physical arm can draw the same segments later; none is built.
 - **No scoring, no player identities.** A round is guessed, revealed or cancelled; who guessed is not tracked.
-- **A guess said while the host is reasoning is lost.** WICA runs one reasoning call at a time and drops inputs arriving mid-step; there is no barge-in. Accepted for v1.
+- **A guess said while the host is reasoning waits.** WICA runs one reasoning call at a time; what arrives mid-step is kept and answered in one follow-up step once that step ends. There is no barge-in.
 - **No hand signs, no latency view.** `hearing` brings WICA Interaction's dictation Commands, unused by the game.
 - **Nothing persists.** The World starts empty each session.
 

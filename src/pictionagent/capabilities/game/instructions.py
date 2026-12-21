@@ -6,9 +6,10 @@ and its section is assembled here from fragments packaged with it (``instruction
 the ``Setup``: what else the session holds. So the game's rules are never told of a voice, ears or
 a body the session does not have.
 
-In ``reachy.md``, a paragraph between ``<!-- if perceives -->`` and ``<!-- end -->`` is kept only
-when the setup has that capability. The robot's emotions in the game are not here: they are the
-section of `celebrate`, the capability that plays them.
+In ``players_in_view.md``, a paragraph between ``<!-- if follows -->`` and ``<!-- end -->`` is kept
+only when the setup has that capability. Nothing here names a body type: what is said of one body
+(what it is, how it celebrates a right guess) is that body's part of the persona, which the config
+names (specs/persona.md, "The body's part").
 """
 
 from __future__ import annotations
@@ -31,12 +32,12 @@ class Setup:
 
     spoken: bool = False  # the host's voice is a spoken one (a body's `speech`)
     hears_speech: bool = False  # `hearing` is there: the players may speak
-    robot: bool = False  # the body is a Reachy Mini
-    perceives: bool = False  # the robot sees the players (its `people`)
+    perceives: bool = False  # the body sees the players (a `people`)
+    follows: bool = False  # the body can follow one with its head (a `tracking`)
 
 
 def fragment(name: str) -> str:
-    """The packaged fragment *name* (``"game_rules"``, ``"reachy"``...), as written."""
+    """The packaged fragment *name* (``"game_rules"``, ``"players_in_view"``...), as written."""
     return (files(__package__ or "") / "instructions" / f"{name}.md").read_text(
         encoding="utf-8"
     )
@@ -61,6 +62,6 @@ def game_instructions(setup: Setup, *, grace_seconds: int) -> str:
     if setup.hears_speech:
         parts.append(fragment("hearing_speech"))
     parts.append(fragment("hearing_typed"))
-    if setup.robot:
-        parts.append(_keep_if(fragment("reachy"), setup))
+    if setup.perceives:
+        parts.append(_keep_if(fragment("players_in_view"), setup))
     return "\n\n".join(re.sub(r"\n{3,}", "\n\n", part).strip() for part in parts)

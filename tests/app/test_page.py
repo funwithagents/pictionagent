@@ -379,16 +379,20 @@ def test_the_page_builds_over_a_degraded_controller(hears: bool) -> None:
     assert any("config file 'x.json': bad" in str(value) for value in markdown)
 
 
-def test_the_body_panel_is_drawn_only_with_a_body() -> None:
+@pytest.mark.parametrize("robot", ["reachy", "naoqi", "any-robot"])
+def test_the_body_panel_is_drawn_for_any_robot_and_not_the_computer(robot: str) -> None:
     controller = GameController.degraded("no session")
     without = build_page(controller)
-    controller.body = "reachy"
+    controller.body = "computer"
+    on_the_computer = build_page(controller)
+    controller.body = robot
     with_body = build_page(controller)
 
     def images(page: gr.Blocks) -> int:
         return sum(isinstance(block, gr.Image) for block in page.blocks.values())
 
-    # The reveal's picture is always there; the body adds its camera.
+    # The reveal's picture is always there; a robot adds its camera, whichever robot it is.
+    assert images(on_the_computer) == images(without)
     assert images(with_body) == images(without) + 1
 
 

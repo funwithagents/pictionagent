@@ -87,12 +87,15 @@ def _devices() -> tuple[str, str, str | None, str | None]:
 
 
 def _fill(name: str, values: dict[str, Any], out: Path) -> str:
-    """The committed config *name* with *values* set (dotted paths), its persona path made
-    absolute, written to *out*."""
+    """The committed config *name* with *values* set (dotted paths), its persona paths made
+    absolute (the character's, and each body's part), written to *out*."""
     path = CONFIGS / name
     data = json.loads(path.read_text())
     section = data["wica_interaction"]
     section["persona_file"] = str((path.parent / section["persona_file"]).resolve())
+    for body in section.get("embodiments", {}).values():
+        if "persona_file" in body:
+            body["persona_file"] = str((path.parent / body["persona_file"]).resolve())
     for dotted, value in values.items():
         *parents, leaf = dotted.split(".")
         node = data

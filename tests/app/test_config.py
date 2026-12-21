@@ -107,6 +107,7 @@ def test_the_smallest_file_is_the_computer_without_a_voice(tmp_path: Path) -> No
     assert _kind(inner) == "computer"
     assert inner.body.capabilities == ()
     assert inner.capabilities == ()
+    assert inner.wica.agent is not None
     assert inner.wica.agent.model == "claude-haiku-5-5"
     assert config.fallback is None
 

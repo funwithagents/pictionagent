@@ -24,7 +24,7 @@ from wica_interaction import (
 )
 from wica_interaction.capabilities.hearing import HearingCapability
 from wica_interaction.capability import Deliver
-from wica_interaction.config import CapabilityDefinition
+from wica_interaction.config import BodyDefinition, CapabilityDefinition
 from wica_interaction.voice import EMPTY_UTTERANCE
 
 from pictionagent.app.config import PictionagentConfig
@@ -78,22 +78,12 @@ class _SilentSource:
         pass
 
 
-class FakeBridge:
-    """The robot's bridge, as `celebrate` plays through it: every emotion plays."""
-
-    def __init__(self) -> None:
-        self.played: list[str] = []
-
-    async def play_emotion(self, name: str) -> None:
-        self.played.append(name)
-
-
 class FakeEmbodiment(Embodiment):
     """A body with every member settable, recording what it was asked to say and when it was
     entered and exited. Its `microphone` slot holds a fake device over *mic*. It provides, as
     WICA Interaction capabilities: `speech` (its `say`) when it *speaks*, `robot_control` with its
-    *commands*, and `people` with its first *input*; its `bridge` is what `celebrate` plays through. ``enter`` raises ``enter_error`` when one is
-    given."""
+    *commands*, `people` with its first *input*, and `tracking` when it *follows*. ``enter`` raises
+    ``enter_error`` when one is given."""
 
     def __init__(
         self,
@@ -104,6 +94,7 @@ class FakeEmbodiment(Embodiment):
         missing: Sequence[str] = (),
         mic: AudioSource | None = None,
         speaks: bool = True,
+        follows: bool = False,
         enter_error: Exception | None = None,
     ) -> None:
         super().__init__(display_name)
@@ -111,12 +102,11 @@ class FakeEmbodiment(Embodiment):
         self._commands = tuple(commands)
         self._inputs = tuple(inputs)
         self._speaks = speaks
+        self._follows = follows
         self._enter_error = enter_error
         self.said: list[str] = []
         self.events: list[str] = []
         self.add_device("microphone", FakeMicrophoneDevice(mic))
-        # The robot's public surface `celebrate` plays through.
-        self.bridge = FakeBridge()
 
     @property
     def capability_names(self) -> tuple[str, ...]:
@@ -128,6 +118,8 @@ class FakeEmbodiment(Embodiment):
             names.append("robot_control")
         if self._inputs:
             names.append("people")
+        if self._follows:
+            names.append("tracking")
         return tuple(names)
 
     async def connect(self) -> None:
@@ -141,7 +133,7 @@ class FakeEmbodiment(Embodiment):
 
     def capabilities(self) -> Sequence[Capability]:
         provided: list[Capability] = []
-        # What was added to it, `celebrate` among them, after its own (as the base class orders).
+        # What was added to it, after its own (as the base class orders).
         added = list(super().capabilities())
         if self._speaks:
             provided.append(
@@ -158,6 +150,8 @@ class FakeEmbodiment(Embodiment):
                     "people", "See people", entries=people.entries, producer=people
                 )
             )
+        if self._follows:
+            provided.append(Capability("tracking", "Follow a person"))
         return provided + added
 
     async def say(self, text: OutputStream) -> str:
@@ -206,6 +200,7 @@ class FakeBodyConfig:
     slots: Mapping[str, type[Device]] = field(
         default_factory=lambda: {"microphone": MicrophoneDevice}
     )
+    unavailable: Mapping[str, str] = field(default_factory=dict)
 
 
 def hearing_over(
@@ -227,21 +222,35 @@ def interaction(
     body: FakeBodyConfig,
     hearing: type[HearingCapability] | None = None,
     persona_file: str | None = None,
+    body_persona_file: str | None = None,
 ) -> WicaInteractionConfig:
     """A WICA Interaction config over a fake body, with `hearing` activated, of the type given
-    (its engine config is never read: the type's recognizer is a fake, `hearing_over`)."""
+    (its engine config is never read: the type's recognizer is a fake, `hearing_over`). With
+    *body_persona_file*, the body's definition names its part of the persona."""
     definitions = (
         (CapabilityDefinition("hearing", hearing, ASREngineConfig()),)
         if hearing is not None
         else ()
     )
+    kind = body_type(body.body)
+    bodies: dict[str, BodyDefinition] = {}
+    if body_persona_file is not None:
+        bodies[body.name] = BodyDefinition(
+            name=body.name,
+            type=kind,
+            config=body,
+            persona_file=body_persona_file,
+            capabilities=definitions,
+        )
     return WicaInteractionConfig(
         wica=wica,
         body=body,
         capabilities=definitions,
         base_dir=".",
         persona_file=persona_file,
-        body_type=body_type(body.body),
+        body_type=kind,
+        bodies=bodies,
+        start=body.name if bodies else None,
     )
 
 
@@ -252,29 +261,32 @@ def game_config(
     robot: bool = True,
     hearing: type[HearingCapability] | None = None,
     persona_file: str | None = None,
+    body_persona_file: str | None = None,
     game: GameConfig | None = None,
 ) -> PictionagentConfig:
     """The app's config over the fakes: *body*'s capabilities activated, on the robot (with the
-    computer as its fallback) or on the computer; without *body*, the computer with nothing
-    activated."""
+    computer as its fallback, which has no part of the persona) or on the computer; without
+    *body*, the computer with nothing activated. *body_persona_file* is the main body's part."""
     computer = FakeBodyConfig("computer", "computer")
     if body is None:
         main = computer
     else:
-        main = FakeBodyConfig(
-            "reachy" if robot else "computer",
-            "reachy" if robot else "computer",
-            body.capability_names,
-        )
+        # A robot's type is the body's own (`reachy` for a plain fake body).
+        kind = (type(body).type_name or "reachy") if robot else "computer"
+        main = FakeBodyConfig(kind, kind, body.capability_names)
     fallback = (
         interaction(wica, body=computer, hearing=hearing, persona_file=persona_file)
-        if main.body == "reachy"
+        if main.body != "computer"
         else None
     )
     return PictionagentConfig(
         game=game or GameConfig(segment_delay_ms=100, grace_seconds=1),
         wica_interaction=interaction(
-            wica, body=main, hearing=hearing, persona_file=persona_file
+            wica,
+            body=main,
+            hearing=hearing,
+            persona_file=persona_file,
+            body_persona_file=body_persona_file,
         ),
         fallback=fallback,
     )

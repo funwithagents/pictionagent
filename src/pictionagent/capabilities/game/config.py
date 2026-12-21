@@ -38,24 +38,15 @@ def _valid_categories(value: Any) -> bool:
     return len({c.strip().casefold() for c in value}) == len(value)
 
 
-def _valid_emotions(value: Any) -> bool:
-    return (
-        isinstance(value, list)
-        and bool(value)
-        and all(isinstance(name, str) and name.strip() for name in value)
-    )
-
-
 DEFAULT_CATEGORIES = ("Animals", "Monuments", "Vehicles")
-# Happy emotions of the Reachy Mini library that last under 3.5 s: a celebration should not keep
-# the players waiting for the host's words (specs/commands.md, "The celebration").
-DEFAULT_CELEBRATION_EMOTIONS = (
-    "success1",
-    "success2",
-    "enthusiastic1",
-    "enthusiastic2",
-    "proud3",
-)
+# Fields of the past, refused with where their job is done now.
+RETIRED_FIELDS = {
+    "celebration_emotions": (
+        "a body celebrates a right guess with its own expressions, as its part of the persona "
+        "says: name them in the file the body's definition gives as its 'persona_file' "
+        "(prompts/<body>.md)"
+    ),
+}
 
 GAME_FIELDS: tuple[_Field, ...] = (
     _Field(
@@ -88,12 +79,6 @@ GAME_FIELDS: tuple[_Field, ...] = (
         lambda v: isinstance(v, str) and bool(v.strip()),
         "the name of an environment variable",
     ),
-    _Field(
-        "celebration_emotions",
-        list(DEFAULT_CELEBRATION_EMOTIONS),
-        _valid_emotions,
-        "a non-empty list of emotion names",
-    ),
 )
 
 
@@ -106,7 +91,6 @@ class GameConfig:
     segment_delay_ms: float = 250.0
     n_points: int = 60
     hf_token_env: str = "PICTIONAGENT_HF_TOKEN"
-    celebration_emotions: tuple[str, ...] = DEFAULT_CELEBRATION_EMOTIONS
 
     @classmethod
     def from_dict(cls, data: Any, *, path: str) -> GameConfig:
@@ -114,6 +98,11 @@ class GameConfig:
         if not isinstance(data, dict):
             message = f"config file {path!r}: section 'game' must be an object"
             raise ValueError(message)  # noqa: TRY004 - one error type for a bad file
+        for retired, instead in RETIRED_FIELDS.items():
+            if retired in data:
+                raise ValueError(
+                    f"config file {path!r}: game.{retired} is no longer read: {instead}"
+                )
         known = {f.name for f in GAME_FIELDS}
         unknown = sorted(set(data) - known)
         if unknown:
@@ -136,7 +125,4 @@ class GameConfig:
             segment_delay_ms=float(values["segment_delay_ms"]),
             n_points=values["n_points"],
             hf_token_env=values["hf_token_env"].strip(),
-            celebration_emotions=tuple(
-                name.strip() for name in values["celebration_emotions"]
-            ),
         )
