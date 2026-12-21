@@ -6,7 +6,7 @@
 
 A **draw-and-guess game hosted by an AI agent**. The players pick a category; the agent secretly picks an item in it, draws it stroke by stroke, judges the guesses, and runs the rounds from start to finish.
 
-It is one app, `pictionagent`, built on the **WICA** agentic framework and on **WICA Interaction**'s library of bodies and capabilities. What the host can do in a given run — speak aloud, hear the players, move a robot's head — is not chosen by a command or a build: it follows from **what the config activates**. The host always has a body: the computer the game runs on, or a robot WICA Interaction drives (a Reachy Mini today). The app names no body type: what it says of one body is in that body's part of the persona, which the config names. With the minimum config it is the computer with no voice: the game is played by typing, the host's lines read on the page. Activate a capability and the host gains it; the game itself does not change.
+It is one app, `pictionagent`, built on the **WICA** agentic framework and on **WICA Interaction**'s library of bodies and capabilities. What the host can do in a given run — speak aloud, hear the players, move a robot's head — is not chosen by a command or a build: it follows from **what the config activates**. The host always has a body: the computer the game runs on, or a robot WICA Interaction drives (a Reachy Mini, a Nao). The app names no body type: what it says of one body is in that body's part of the persona, which the config names. With the minimum config it is the computer with no voice: the game is played by typing, the host's lines read on the page. Activate a capability and the host gains it; the game itself does not change.
 
 ## The core idea: the game is one capability among others
 
@@ -79,7 +79,7 @@ Plus the cross-cutting [project.md](project.md) (tooling, dependencies, extras) 
 
 ## What it is (and isn't) — v1
 
-- **The computer or a robot, from one config.** The computer, with or without a voice, or a robot (a Reachy Mini); speech in or typing. A right guess is celebrated with the body's own expressions, as its part of the persona teaches ([celebrate.md](celebrate.md)).
+- **The computer or a robot, from one config.** The computer, with or without a voice, or a robot (a Reachy Mini, a Nao); speech in or typing. A right guess is celebrated with the body's own expressions, as its part of the persona teaches ([celebrate.md](celebrate.md)).
 - **The canvas is the only drawing surface.** The drawing engine is written so a physical arm can draw the same segments later; none is built.
 - **No scoring, no player identities.** A round is guessed, revealed or cancelled; who guessed is not tracked.
 - **A guess said while the host is reasoning waits.** WICA runs one reasoning call at a time; what arrives mid-step is kept and answered in one follow-up step once that step ends. There is no barge-in.

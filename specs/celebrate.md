@@ -1,6 +1,7 @@
 ---
 code:
   - prompts/reachy.md
+  - prompts/naoqi.md
 tests:
   - tests/app/test_controller.py
   - tests-e2e/scenarios.py
@@ -8,7 +9,7 @@ tests:
 
 # The celebration
 
-**Status:** Implemented
+**Status:** Updated
 
 ## Purpose
 
@@ -34,6 +35,11 @@ A body part says, for the game on that body:
 
 Anything the body needs first is said there too (a body whose motors start off is told to wake them before the round).
 
+| Body part | Its Command | Its names | What it adds |
+|---|---|---|---|
+| `prompts/reachy.md` | `play_emotion` | `success1`, `success2`, `enthusiastic1`, `enthusiastic2`, `proud3`: the library's happy emotions under 3.5 s | — |
+| `prompts/naoqi.md` | `play_reaction` | `Happy`, `Excited`, `Proud`, `Victory`: reaction types, each a random animation of that type the robot has installed | The motors start off: `wake_up` in the response that answers "let's play", and no `rest` during a round; `Surprised` at a near miss, `Disappointed` when time runs out |
+
 ### What the game says
 
 Nothing of a body. Its rules say only what the round needs on a right guess (stop, say so, end the round), and on a body with no celebration the host answers a right guess in one go ([game.md](game.md), "The game does not order the host's body").
@@ -47,7 +53,7 @@ Nothing of a body. Its rules say only what the round needs on a right guess (sto
 ## Testing
 
 - `tests/app/test_controller.py`: a session whose body definition names a persona part has the character, then that part, before the capabilities' sections; no session registers a `celebrate`.
-- `tests-e2e/scenarios.py`: on the robot, the guessed round's moves are `draw_item`, the body's expressive Command, then `end_round`.
+- `tests-e2e/scenarios.py`: on a robot, the guessed round's moves are `draw_item`, the body's expressive Command, then `end_round`: `play_emotion` on the Reachy Mini, `play_reaction` on the Nao ([e2e.md](e2e.md)).
 
 ## Open questions
 

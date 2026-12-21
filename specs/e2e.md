@@ -8,16 +8,18 @@ code:
   - tests-e2e/configs/computer-typed.json
   - tests-e2e/configs/computer-spoken.json
   - tests-e2e/configs/reachy.json
+  - tests-e2e/configs/nao.json
 tests:
   - tests-e2e/test_computer_typed.py
   - tests-e2e/test_computer_spoken.py
   - tests-e2e/test_reachy.py
+  - tests-e2e/test_nao.py
   - tests-e2e/test_drawing_live.py
 ---
 
 # End-to-end tier
 
-**Status:** Implemented
+**Status:** Updated
 
 ## Purpose
 
@@ -41,6 +43,7 @@ The rounds are written once and played on each setup a config can produce:
 | **Computer, typed** | the computer, nothing activated | `submit_utterance`, as the page's text box does | The LLM key |
 | **Computer, spoken** | the computer with `speech`, its audio processing, and `hearing` | Speech, through a virtual audio cable into the mic | The LLM and speech-recognition keys, the cable |
 | **Reachy** | the robot with its four capabilities, and `hearing` | Speech, through the cable into the simulated robot's mic | The same, plus the MuJoCo simulator |
+| **Nao** | a NAOqi robot with its four capabilities (`touch` left off), and `hearing` | Speech, synthesized here and played into the simulated robot's own microphone (naoqi-sim's fake audio source): no cable | The LLM and speech-recognition keys, Docker and naoqi-sim's images |
 
 The typed setup has no device and one key, so it runs anywhere. The other two follow WICA Interaction's own end-to-end tier, on the same machine setup. On macOS the robot's simulator runs with its viewer (`REACHY_MINI_E2E_SIM_VIEWER=1`, an unlocked GUI session): a headless sim renders no camera there, so the robot could not see the player. Its rounds are marked `requires("camera", "props:face")` and skip, saying which, without them.
 
@@ -115,7 +118,7 @@ Three scenarios, each on a freshly built controller, written once in `scenarios.
 
 **In the spoken setups**, a scenario first asserts that the player's line reached `speech_input` and then that the host acted on it, as two separate expectations. A recognition failure then shows up as one, and an LLM failure cannot hide it.
 
-**On the robot**, the player first steps in front of it: the harness's first portrait (`face_1`), about 0.65 m from the camera. The round starts only once the robot's `person_event` reports the arrival. Whether the host greets the player, follows them with its head or plays an emotion is its own choice, and is not asserted, with one exception: on a right guess the robot plays its expressive Command (`play_emotion` on the Reachy Mini), after `draw_item` and before `end_round`, since its part of the persona says always ([celebrate.md](celebrate.md)). Whether the emotion played in the simulator is not checked: the moves are what the host chose.
+**On a robot**, the player first steps in front of it: on the Reachy Mini the harness's first portrait (`face_1`), about 0.65 m from the camera; on the Nao a face prop naoqi-sim's perception detects, 1 m ahead, where the Nao's camera looks whether it crouches or stands. The round starts only once the robot's `person_event` reports the arrival. Whether the host greets the player, follows them with its head or plays an emotion is its own choice, and is not asserted, with one exception: on a right guess the robot plays its expressive Command (`play_emotion` on the Reachy Mini, `play_reaction` on the Nao), after `draw_item` and before `end_round`, since its part of the persona says always ([celebrate.md](celebrate.md)). Whether the emotion played in the simulator is not checked: the moves are what the host chose.
 
 ### Assertions and time limits
 
@@ -138,19 +141,20 @@ A failed scenario writes what is needed to understand it: the conversation as th
 tests-e2e/
   conftest.py        the keys, the devices, one fixture per setup
   support.py         require_env, waits, the fixed drawing, the input log
-  player.py          the scripted player, typed and spoken
+  player.py          the scripted player, typed, spoken on the cable, or spoken into naoqi-sim
   room.py            the player's voice and the echo, on the cable
   scenarios.py       the three rounds, written once
-  configs/           computer-typed.json, computer-spoken.json, reachy.json
+  configs/           computer-typed.json, computer-spoken.json, reachy.json, nao.json
   test_computer_typed.py    the rounds on the computer, typed
   test_computer_spoken.py   the rounds on the computer, spoken
-  test_reachy.py     the rounds on the simulated robot
+  test_reachy.py     the rounds on the simulated Reachy Mini
+  test_nao.py        the rounds on the simulated Nao
   test_drawing_live.py   the real generator, once
 ```
 
 Each setup's fixture builds a real `GameController` from its config with only the `generate` seam replaced, asserts nothing is missing, starts it, yields it with its player, and closes it in a `finally`.
 
-**The robot is opted in.** The simulator is a shared resource on a developer's machine, so the robot's fixture runs only with `PICTIONAGENT_E2E_REACHY=1`, and the bridge's pytest plugin, which spawns or borrows the simulator, is loaded only then. Without it the robot's rounds skip, saying so.
+**The robot is opted in.** The simulator is a shared resource on a developer's machine, so the robot's fixture runs only with `PICTIONAGENT_E2E_REACHY=1`, and the bridge's pytest plugin, which spawns or borrows the simulator, is loaded only then. Without it the robot's rounds skip, saying so. **So is the Nao**, with `PICTIONAGENT_E2E_NAOQI=1`: naoqi-bridge's harness then starts one naoqi-sim for the run (`NAOQI_E2E_SIM_VERSION`, 2.8 for the example's Nao v6; 2.1, its default, a Nao v5), probes it, and stops it at the end; the rounds need a Nao (a 2.5 sim, a Pepper, skips them), and the sim's fake microphone, camera and face props (`requires_caps`).
 
 ## Open questions
 

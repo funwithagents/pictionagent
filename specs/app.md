@@ -4,13 +4,14 @@ code:
   - config.computer.example.json
   - config.computer-voice.example.json
   - config.reachy.example.json
+  - config.nao.example.json
 tests:
   - tests/app/test_main.py
 ---
 
 # App
 
-**Status:** Implemented
+**Status:** Updated
 
 ## Purpose
 
@@ -49,13 +50,14 @@ Everything narrower (a key unset, an extra not installed, a robot that cannot be
 
 ### The example configs
 
-Three templates at the repository root, one per setup — two on the computer, one on the robot — safe to commit because they name keys by environment variable:
+Four templates at the repository root, one per setup — two on the computer, two on a robot — safe to commit because they name keys by environment variable:
 
 | File | Its `wica_interaction` section | The game it gives |
 |---|---|---|
 | `config.computer.example.json` | the computer, nothing activated | The computer, typed: typed guesses, the host's lines on the page |
 | `config.computer-voice.example.json` | the computer with its `speaker` and `audio_processing`, a `speech` definition activated, and `hearing` | The computer, spoken: spoken guesses, a spoken host |
 | `config.reachy.example.json` | the robot, `speech`, `robot_control`, `people` and `tracking` activated, and `hearing`; the robot's definition names `prompts/reachy.md`, its part of the persona | The host in a Reachy Mini, celebrating a right guess with its emotions |
+| `config.nao.example.json` | a NAOqi robot, `speech`, `robot_control`, `people` and `tracking` activated, and `hearing` over the robot's microphone; its bridge on `sim`, a Nao v6 (NAOqi 2.8) in naoqi-sim hearing the computer's microphone and seeing its webcam; the robot's definition names `prompts/naoqi.md` | The host in a Nao, celebrating a right guess with its reactions. On a real robot: `backend` `"real"` and the robot's `ip` |
 
 A user copies one to a git-ignored `*.local.json` and adapts it. Each names `prompts/host.md` as its `persona_file`, the default character ([persona.md](persona.md)), relative to its own location; a robot's also names its body's part, `prompts/<body>.md` ([persona.md](persona.md), "The body's part").
 

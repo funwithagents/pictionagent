@@ -8,6 +8,7 @@ code:
   - src/pictionagent/capabilities/game/instructions/hearing_typed.md
   - src/pictionagent/capabilities/game/instructions/players_in_view.md
   - prompts/reachy.md
+  - prompts/naoqi.md
   - src/pictionagent/app/text_voice.py
   - src/pictionagent/app/speaking_text.md
 tests:
@@ -17,7 +18,7 @@ tests:
 
 # Persona
 
-**Status:** Implemented
+**Status:** Updated
 
 ## Purpose
 
@@ -46,6 +47,7 @@ WICA Interaction joins 1 and 1b into the persona; the session adds the capabilit
 WICA Interaction's persona is the character every body shares, then the activated body's own part (its `specs/embodiment-switch.md`, "The persona"). Pictionagent uses the second for what the game needs to say of one body, so the code never asks which body it runs on:
 
 - **`prompts/reachy.md`**, named by the Reachy Mini's definition in `config.reachy.example.json` and in the live tier's robot config: you are a Reachy Mini hosting from the table; you act only through your Commands and know only what their results say; the celebration of a right guess with `play_emotion` and a few short happy emotions, the emotions kept for a few other moments, never speaking while one plays, a right guess in two turns ([celebrate.md](celebrate.md)).
+- **`prompts/naoqi.md`**, named by the NAOqi robot's definition in `config.nao.example.json` and in the live tier's Nao config: you are a humanoid robot, which one being said by `robot_control`'s "Your body" (the robot reports whether it is a Nao or a Pepper); the motors start off, so `wake_up` when a player first asks to play, and no `rest` in a round; the celebration with `play_reaction` and four happy reaction types; one body acting in order, a right guess in two turns ([celebrate.md](celebrate.md)).
 - **The computer has none**: its character is enough, and a right guess is answered in one go.
 - A new body gets a file of its own, named by its definition; nothing else changes.
 
